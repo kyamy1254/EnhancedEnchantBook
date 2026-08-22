@@ -61,15 +61,19 @@ public class DatapackExporter {
             writeFileIfChanged(enchantFile, json);
         }
 
-        // エンチャントテーブル出現タグ
+        // エンチャントテーブル出現タグ (replace: false, required: false)
         File enchantTableTag = new File(datapackDir, "data/minecraft/tags/enchantment/in_enchanting_table.json");
         StringBuilder tableJson = new StringBuilder("""
                 {
+                  "replace": false,
                   "values": [
                 """);
         int idx = 0;
         for (CustomEnchant enchant : plugin.getRegistry().getAllEnchants()) {
-            tableJson.append("    \"enhancedenchantbook:").append(enchant.getId()).append("\"");
+            tableJson.append("    {\n");
+            tableJson.append("      \"id\": \"enhancedenchantbook:").append(enchant.getId()).append("\",\n");
+            tableJson.append("      \"required\": false\n");
+            tableJson.append("    }");
             if (++idx < plugin.getRegistry().getAllEnchants().size()) {
                 tableJson.append(",");
             }
