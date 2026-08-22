@@ -289,7 +289,7 @@ public class EnchantEventListener implements Listener {
         if (poison != null && poison.isEnabled()) {
             int lvl = poison.getLevel(bow);
             if (lvl > 0 && event.getProjectile() instanceof Arrow arrow) {
-                arrow.setBasePotionData(new PotionData(PotionType.POISON, false, lvl >= 2));
+                arrow.setBasePotionType(lvl >= 2 ? PotionType.STRONG_POISON : PotionType.POISON);
             }
         }
 
@@ -298,7 +298,7 @@ public class EnchantEventListener implements Listener {
         if (frozen != null && frozen.isEnabled()) {
             int lvl = frozen.getLevel(bow);
             if (lvl > 0 && event.getProjectile() instanceof Arrow arrow) {
-                arrow.setBasePotionData(new PotionData(PotionType.SLOWNESS, false, lvl >= 2));
+                arrow.setBasePotionType(lvl >= 2 ? PotionType.STRONG_SLOWNESS : PotionType.SLOWNESS);
                 activeFrozenArrows.add(arrow.getUniqueId());
             }
         }

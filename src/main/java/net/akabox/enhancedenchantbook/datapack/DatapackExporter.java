@@ -34,14 +34,13 @@ public class DatapackExporter {
             datapackDir.mkdirs();
         }
 
-        // pack.mcmeta の生成 (26.1.2 / pack_format: 101 対応)
+        // pack.mcmeta の生成 (1.21+ / 26.1+ 両対応: pack_format 82, supported_formats [48, 101])
         File packMetaFile = new File(datapackDir, "pack.mcmeta");
         String packMetaContent = """
                 {
                   "pack": {
-                    "pack_format": 101,
-                    "min_format": [48, 0],
-                    "max_format": [101, 1],
+                    "pack_format": 82,
+                    "supported_formats": [48, 101],
                     "description": "EnhancedEnchantBook Custom Enchantments Datapack"
                   }
                 }
@@ -124,7 +123,8 @@ public class DatapackExporter {
             case "agility", "antigravity", "water_walker" -> "foot_armor";
             case "leaping" -> "leg_armor";
             case "night_vision" -> "head_armor";
-            default -> "vanishable";
+            case "soulbound" -> "durability";
+            default -> "durability";
         };
     }
 
