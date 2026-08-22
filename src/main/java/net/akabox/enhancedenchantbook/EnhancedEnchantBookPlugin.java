@@ -30,7 +30,7 @@ public class EnhancedEnchantBookPlugin extends JavaPlugin {
     private DatapackExporter datapackExporter;
 
     @Override
-    public void onEnable() {
+    public void onLoad() {
         instance = this;
 
         // 1. 設定ファイルのロード
@@ -41,6 +41,28 @@ public class EnhancedEnchantBookPlugin extends JavaPlugin {
         this.registry = new EnchantmentRegistry(this);
         this.registry.registerAll();
 
+        // 3. データパックのエクスポート (ワールドロード・PackRepository読み込み前に配置)
+        this.datapackExporter = new DatapackExporter(this);
+        this.datapackExporter.exportDatapack();
+    }
+
+    @Override
+    public void onEnable() {
+        instance = this;
+
+        if (this.configManager == null) {
+            this.configManager = new ConfigManager(this);
+            this.configManager.loadConfigs();
+        }
+        if (this.registry == null) {
+            this.registry = new EnchantmentRegistry(this);
+            this.registry.registerAll();
+        }
+        if (this.datapackExporter == null) {
+            this.datapackExporter = new DatapackExporter(this);
+            this.datapackExporter.exportDatapack();
+        }
+
         // 3. 各種モジュールの初期化
         this.anvilListener = new AnvilCombineListener(this);
         this.extractor = new EnchantExtractor(this);
@@ -48,7 +70,6 @@ public class EnhancedEnchantBookPlugin extends JavaPlugin {
         this.lootListener = new LootInjectListener(this);
         this.mobDropListener = new MobDropListener(this);
         this.eventListener = new EnchantEventListener(this);
-        this.datapackExporter = new DatapackExporter(this);
 
         // 4. イベントリスナーの登録
         getServer().getPluginManager().registerEvents(this.anvilListener, this);
@@ -65,10 +86,7 @@ public class EnhancedEnchantBookPlugin extends JavaPlugin {
             cmd.setTabCompleter(command);
         }
 
-        // 6. 1.21+ / 26.1+ データパックの自動エクスポート
-        this.datapackExporter.exportDatapack();
-
-        // 7. 防具効果（暗視等）の継続維持タスク (1秒ごと)
+        // 6. 防具効果（暗視等）の継続維持タスク (1秒ごと)
         getServer().getScheduler().runTaskTimer(this, () -> {
             for (org.bukkit.entity.Player player : getServer().getOnlinePlayers()) {
                 this.eventListener.updatePlayerModifiers(player);
