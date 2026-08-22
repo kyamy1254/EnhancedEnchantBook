@@ -204,9 +204,3 @@ enchantments:
     name: "暗視"
     max-level: 1
     tier: UNCOMMON
-
-  water_walker:
-    enabled: true
-    name: "水面歩行"
-    max-level: 1
-    tier: RARE

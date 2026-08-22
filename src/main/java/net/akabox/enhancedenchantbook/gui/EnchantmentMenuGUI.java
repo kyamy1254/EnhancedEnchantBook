@@ -186,7 +186,7 @@ public class EnchantmentMenuGUI implements Listener {
                 }
                 case ARMOR -> {
                     if (id.equals("agility") || id.equals("leaping") || id.equals("antigravity") ||
-                            id.equals("anti_venom") || id.equals("night_vision") || id.equals("water_walker")) {
+                            id.equals("anti_venom") || id.equals("night_vision")) {
                         result.add(e);
                     }
                 }

@@ -49,7 +49,6 @@
 | `antigravity` | 反重力 | Antigravity | ブーツ | 1 | EPIC | 重力を約1/3(0.025)に低下させ、落下ダメージを完全無効化。 |
 | `anti_venom` | 毒耐性 | Anti Venom | チェストプレート | 1 | RARE | 毒・ウィザー持続80%短縮＆魔法ダメージ75%軽減 (回復効果10%低下の副作用あり)。 |
 | `night_vision` | 暗視 | Night Vision | ヘルメット | 1 | UNCOMMON | ヘルメット装備中に常時暗視効果を付与。 |
-| `water_walker` | 水面歩行 | Water Walker | ブーツ | 1 | RARE | 水面を凍らせることなく水の上を軽快に歩行・ダッシュ可能。 |
 
 ---
 

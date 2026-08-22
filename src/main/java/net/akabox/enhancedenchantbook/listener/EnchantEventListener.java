@@ -472,7 +472,7 @@ public class EnchantEventListener implements Listener {
     }
 
     // =========================================================================
-    // 6. 防具・移動・バフ系 (agility, leaping, antigravity, anti_venom, night_vision, water_walker)
+    // 6. 防具・移動・バフ系 (agility, leaping, antigravity, anti_venom, night_vision)
     // =========================================================================
     @EventHandler
     public void onPlayerJoin(PlayerJoinEvent event) {
@@ -494,43 +494,7 @@ public class EnchantEventListener implements Listener {
         Player player = event.getPlayer();
         ItemStack boots = player.getInventory().getBoots();
 
-        // 6.1 水面歩行 (water_walker - 滑らかな水面歩行制御)
-        WaterWalkerEnchant waterWalker = (WaterWalkerEnchant) plugin.getRegistry().getEnchant("water_walker");
-        if (waterWalker != null && waterWalker.isEnabled() && waterWalker.getLevel(boots) > 0) {
-            if (!player.isSneaking() && !player.isFlying()) {
-                Location loc = player.getLocation();
-                Block feetBlock = loc.getBlock();
-                Block belowBlock = feetBlock.getRelative(BlockFace.DOWN);
-
-                boolean inWater = feetBlock.getType() == Material.WATER;
-                boolean onWater = belowBlock.getType() == Material.WATER;
-
-                if (inWater || onWater) {
-                    double surfaceY = (inWater ? feetBlock.getY() : belowBlock.getY()) + 1.0;
-                    Vector vel = player.getVelocity();
-
-                    if (loc.getY() < surfaceY - 0.05) {
-                        // 水中に沈んだ場合は滑らかに浮上
-                        vel.setY(Math.min(0.28, Math.max(0.12, (surfaceY - loc.getY()) * 0.9)));
-                        player.setVelocity(vel);
-                    } else if (loc.getY() <= surfaceY + 0.15) {
-                        // 水面付近にいる場合は下方向の落下速度をゼロにして水平維持
-                        if (vel.getY() < 0) {
-                            vel.setY(0.0);
-                            player.setVelocity(vel);
-                        }
-                    }
-                    player.setFallDistance(0);
-
-                    // 移動時の水しぶきパーティクル
-                    if (event.getFrom().getX() != event.getTo().getX() || event.getFrom().getZ() != event.getTo().getZ()) {
-                        player.getWorld().spawnParticle(Particle.SPLASH, loc.clone().add(0, 0.05, 0), 2, 0.15, 0.0, 0.15, 0.05);
-                    }
-                }
-            }
-        }
-
-        // 6.2 反重力 (antigravity - 落下ダメージの完全無効化)
+        // 6.1 反重力 (antigravity - 落下ダメージの完全無効化)
         AntigravityEnchant antigravity = (AntigravityEnchant) plugin.getRegistry().getEnchant("antigravity");
         if (antigravity != null && antigravity.isEnabled() && antigravity.getLevel(boots) > 0) {
             if (player.getVelocity().getY() < 0) {

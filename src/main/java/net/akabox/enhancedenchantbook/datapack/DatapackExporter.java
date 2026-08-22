@@ -135,7 +135,7 @@ public class DatapackExporter {
             case "bloodsucking" -> "weapon";
             case "shield_of_thorn" -> "durability";
             case "deflection", "anti_venom" -> "chest_armor";
-            case "agility", "antigravity", "water_walker" -> "foot_armor";
+            case "agility", "antigravity" -> "foot_armor";
             case "leaping" -> "leg_armor";
             case "night_vision" -> "head_armor";
             case "soulbound" -> "durability";

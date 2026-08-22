@@ -65,7 +65,6 @@ public class EnchantmentRegistry {
         register(new AntigravityEnchant(plugin));
         register(new AntiVenomEnchant(plugin));
         register(new NightVisionEnchant(plugin));
-        register(new WaterWalkerEnchant(plugin));
 
         plugin.getLogger().info("Registered " + enchantsById.size() + " custom enchantments.");
     }

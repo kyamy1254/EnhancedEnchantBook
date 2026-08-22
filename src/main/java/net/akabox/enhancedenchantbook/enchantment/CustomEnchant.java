@@ -175,34 +175,22 @@ public abstract class CustomEnchant {
     }
 
     /**
-     * 指定レベルのエンチャント本アイテムスタックを生成 (本物のエンチャント + 説明文・対象・Tier付き)
+     * 指定レベルのエンチャント本アイテムスタックを生成 (バニラ標準のStoredEnchant付与・独自Loreなし)
      */
     public ItemStack createBook(int level) {
         int validLevel = Math.max(1, Math.min(level, getMaxLevel()));
-        String lang = plugin.getConfigManager().getLanguage();
-        String name = getName(lang);
-        String roman = RomanNumerals.toRoman(validLevel);
-        EnchantmentTier currentTier = getTier();
 
-        ItemBuilder builder = new ItemBuilder(Material.ENCHANTED_BOOK)
-                .pdc(key, PersistentDataType.INTEGER, validLevel)
-                .pdc(new NamespacedKey(plugin, "custom_book"), PersistentDataType.BYTE, (byte) 1);
+        ItemStack book = new ItemStack(Material.ENCHANTED_BOOK);
+        ItemMeta rawMeta = book.getItemMeta();
+        if (rawMeta != null) {
+            rawMeta.getPersistentDataContainer().set(key, PersistentDataType.INTEGER, validLevel);
+            rawMeta.getPersistentDataContainer().set(new NamespacedKey(plugin, "custom_book"), PersistentDataType.BYTE, (byte) 1);
 
-        List<String> lore = new ArrayList<>();
-        lore.add(ChatColor.DARK_GRAY + getTargetItemDescription(id, lang) + "§x§e§e§b");
-        lore.add("§x§e§e§b");
-        lore.add(ChatColor.GRAY + getDescription(lang) + "§x§e§e§b");
-        lore.add("§x§e§e§b");
-        lore.add(ChatColor.DARK_GRAY + "[" + currentTier.getColor() + currentTier.getDisplayName(lang) + ChatColor.DARK_GRAY + "]" + "§x§e§e§b");
-
-        builder.lore(lore);
-        ItemStack book = builder.build();
-
-        // 本物のデータパックStoredEnchantを付与
-        Enchantment bukkitEnchant = Enchantment.getByKey(key);
-        if (bukkitEnchant != null && book.getItemMeta() instanceof EnchantmentStorageMeta storageMeta) {
-            storageMeta.addStoredEnchant(bukkitEnchant, validLevel, true);
-            book.setItemMeta(storageMeta);
+            Enchantment bukkitEnchant = Enchantment.getByKey(key);
+            if (bukkitEnchant != null && rawMeta instanceof EnchantmentStorageMeta storageMeta) {
+                storageMeta.addStoredEnchant(bukkitEnchant, validLevel, true);
+            }
+            book.setItemMeta(rawMeta);
         }
 
         return book;
@@ -219,7 +207,7 @@ public abstract class CustomEnchant {
             case "bloodsucking" -> isJa ? "適用対象: 剣, 斧" : "Applicable: Sword, Axe";
             case "shield_of_thorn" -> isJa ? "適用対象: 盾" : "Applicable: Shield";
             case "deflection", "anti_venom" -> isJa ? "適用対象: チェストプレート" : "Applicable: Chestplate";
-            case "agility", "antigravity", "water_walker" -> isJa ? "適用対象: ブーツ" : "Applicable: Boots";
+            case "agility", "antigravity" -> isJa ? "適用対象: ブーツ" : "Applicable: Boots";
             case "leaping" -> isJa ? "適用対象: レギンス, ブーツ" : "Applicable: Leggings, Boots";
             case "night_vision" -> isJa ? "適用対象: ヘルメット" : "Applicable: Helmet";
             case "auto_shot" -> isJa ? "適用対象: クロスボウ" : "Applicable: Crossbow";
