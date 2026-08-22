@@ -100,20 +100,7 @@ public abstract class CustomEnchant {
         if (item == null || !item.hasItemMeta()) return 0;
         ItemMeta meta = item.getItemMeta();
 
-        // 1. PDC からの取得
-        Integer pdcLevel = meta.getPersistentDataContainer().get(key, PersistentDataType.INTEGER);
-        if (pdcLevel != null && pdcLevel > 0) {
-            return pdcLevel;
-        }
-
-        // 2. 旧RPPacksキー ("rppacks:id") からの取得互換
-        NamespacedKey legacyKey = new NamespacedKey("rppacks", id);
-        Integer legacyPdcLevel = meta.getPersistentDataContainer().get(legacyKey, PersistentDataType.INTEGER);
-        if (legacyPdcLevel != null && legacyPdcLevel > 0) {
-            return legacyPdcLevel;
-        }
-
-        // 3. データパック登録エンチャントからの取得 (クリエイティブ等)
+        // 1. バニラデータパック登録エンチャントからの取得
         Enchantment bukkitEnchant = Enchantment.getByKey(key);
         if (bukkitEnchant != null) {
             if (meta instanceof EnchantmentStorageMeta storageMeta) {
@@ -125,36 +112,40 @@ public abstract class CustomEnchant {
             }
         }
 
+        // 2. PDC からの取得
+        Integer pdcLevel = meta.getPersistentDataContainer().get(key, PersistentDataType.INTEGER);
+        if (pdcLevel != null && pdcLevel > 0) {
+            return pdcLevel;
+        }
+
+        // 3. 旧RPPacksキー ("rppacks:id") からの取得互換
+        NamespacedKey legacyKey = new NamespacedKey("rppacks", id);
+        Integer legacyPdcLevel = meta.getPersistentDataContainer().get(legacyKey, PersistentDataType.INTEGER);
+        if (legacyPdcLevel != null && legacyPdcLevel > 0) {
+            return legacyPdcLevel;
+        }
+
         return 0;
     }
 
     /**
-     * アイテムにこのエンチャントを付与
+     * アイテムに本物のエンチャントおよびPDCを付与
      */
     public void applyToItem(ItemStack item, int level) {
         if (item == null || level <= 0) return;
         ItemMeta meta = item.getItemMeta();
         if (meta == null) return;
 
-        // PDCへの登録
+        // 1. PDCへの登録
         meta.getPersistentDataContainer().set(key, PersistentDataType.INTEGER, level);
 
-        // 二重表記を防ぐため、バニラエンチャントコンポーネントがある場合はクリーンアップ
+        // 2. 本物のエンチャントコンポーネントを付与
         Enchantment bukkitEnchant = Enchantment.getByKey(key);
         if (bukkitEnchant != null) {
             if (meta instanceof EnchantmentStorageMeta storageMeta) {
-                storageMeta.removeStoredEnchant(bukkitEnchant);
+                storageMeta.addStoredEnchant(bukkitEnchant, level, true);
             } else {
-                meta.removeEnchant(bukkitEnchant);
-            }
-        }
-        NamespacedKey legacyKey = new NamespacedKey("rppacks", id);
-        Enchantment legacyBukkit = Enchantment.getByKey(legacyKey);
-        if (legacyBukkit != null) {
-            if (meta instanceof EnchantmentStorageMeta storageMeta) {
-                storageMeta.removeStoredEnchant(legacyBukkit);
-            } else {
-                meta.removeEnchant(legacyBukkit);
+                meta.addEnchant(bukkitEnchant, level, true);
             }
         }
 
@@ -184,7 +175,7 @@ public abstract class CustomEnchant {
     }
 
     /**
-     * 指定レベルのエンチャント本アイテムスタックを生成 (説明文・対象・Tier付き)
+     * 指定レベルのエンチャント本アイテムスタックを生成 (本物のエンチャント + 説明文・対象・Tier付き)
      */
     public ItemStack createBook(int level) {
         int validLevel = Math.max(1, Math.min(level, getMaxLevel()));
@@ -194,20 +185,27 @@ public abstract class CustomEnchant {
         EnchantmentTier currentTier = getTier();
 
         ItemBuilder builder = new ItemBuilder(Material.ENCHANTED_BOOK)
-                .name(ChatColor.YELLOW + "エンチャント本")
                 .pdc(key, PersistentDataType.INTEGER, validLevel)
                 .pdc(new NamespacedKey(plugin, "custom_book"), PersistentDataType.BYTE, (byte) 1);
 
         List<String> lore = new ArrayList<>();
-        lore.add(currentTier.getColor() + name + " " + roman + "§x§e§e§b");
-        lore.add(ChatColor.DARK_GRAY + getTargetItemDescription(id, lang));
-        lore.add("");
-        lore.add(ChatColor.GRAY + getDescription(lang));
-        lore.add("");
-        lore.add(ChatColor.DARK_GRAY + "[" + currentTier.getColor() + currentTier.getDisplayName(lang) + ChatColor.DARK_GRAY + "]");
+        lore.add(ChatColor.DARK_GRAY + getTargetItemDescription(id, lang) + "§x§e§e§b");
+        lore.add("§x§e§e§b");
+        lore.add(ChatColor.GRAY + getDescription(lang) + "§x§e§e§b");
+        lore.add("§x§e§e§b");
+        lore.add(ChatColor.DARK_GRAY + "[" + currentTier.getColor() + currentTier.getDisplayName(lang) + ChatColor.DARK_GRAY + "]" + "§x§e§e§b");
 
         builder.lore(lore);
-        return builder.build();
+        ItemStack book = builder.build();
+
+        // 本物のデータパックStoredEnchantを付与
+        Enchantment bukkitEnchant = Enchantment.getByKey(key);
+        if (bukkitEnchant != null && book.getItemMeta() instanceof EnchantmentStorageMeta storageMeta) {
+            storageMeta.addStoredEnchant(bukkitEnchant, validLevel, true);
+            book.setItemMeta(storageMeta);
+        }
+
+        return book;
     }
 
     public static String getTargetItemDescription(String id, String lang) {

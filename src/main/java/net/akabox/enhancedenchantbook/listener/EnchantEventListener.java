@@ -440,46 +440,37 @@ public class EnchantEventListener implements Listener {
         Player player = event.getPlayer();
         ItemStack boots = player.getInventory().getBoots();
 
-        // 6.1 水面歩行 (water_walker)
+        // 6.1 水面歩行 (water_walker - 滑らかな水面歩行制御)
         WaterWalkerEnchant waterWalker = (WaterWalkerEnchant) plugin.getRegistry().getEnchant("water_walker");
         if (waterWalker != null && waterWalker.isEnabled() && waterWalker.getLevel(boots) > 0) {
             if (!player.isSneaking() && !player.isFlying()) {
-                Location to = event.getTo();
-                Block feetBlock = to.getBlock();
+                Location loc = player.getLocation();
+                Block feetBlock = loc.getBlock();
                 Block belowBlock = feetBlock.getRelative(BlockFace.DOWN);
 
-                // 水面に接しているか足元が水の場合
-                if (feetBlock.getType() == Material.WATER) {
-                    double targetY = feetBlock.getY() + 1.0;
-                    if (to.getY() < targetY + 0.1 && to.getY() >= targetY - 0.7) {
-                        Location adjusted = to.clone();
-                        adjusted.setY(targetY);
-                        event.setTo(adjusted);
+                boolean inWater = feetBlock.getType() == Material.WATER;
+                boolean onWater = belowBlock.getType() == Material.WATER;
 
-                        Vector vel = player.getVelocity();
+                if (inWater || onWater) {
+                    double surfaceY = (inWater ? feetBlock.getY() : belowBlock.getY()) + 1.0;
+                    Vector vel = player.getVelocity();
+
+                    if (loc.getY() < surfaceY - 0.05) {
+                        // 水中に沈んだ場合は滑らかに浮上
+                        vel.setY(Math.min(0.28, Math.max(0.12, (surfaceY - loc.getY()) * 0.9)));
+                        player.setVelocity(vel);
+                    } else if (loc.getY() <= surfaceY + 0.15) {
+                        // 水面付近にいる場合は下方向の落下速度をゼロにして水平維持
                         if (vel.getY() < 0) {
-                            vel.setY(0);
+                            vel.setY(0.0);
                             player.setVelocity(vel);
-                        }
-                        player.setFallDistance(0);
-
-                        if (event.getFrom().getX() != to.getX() || event.getFrom().getZ() != to.getZ()) {
-                            player.getWorld().spawnParticle(Particle.SPLASH, adjusted, 3, 0.2, 0.0, 0.2, 0.1);
                         }
                     }
-                } else if (belowBlock.getType() == Material.WATER && feetBlock.getType().isAir()) {
-                    double targetY = belowBlock.getY() + 1.0;
-                    if (to.getY() <= targetY + 0.05 && to.getY() >= targetY - 0.2) {
-                        Vector vel = player.getVelocity();
-                        if (vel.getY() < 0) {
-                            vel.setY(0);
-                            player.setVelocity(vel);
-                        }
-                        player.setFallDistance(0);
+                    player.setFallDistance(0);
 
-                        if (event.getFrom().getX() != to.getX() || event.getFrom().getZ() != to.getZ()) {
-                            player.getWorld().spawnParticle(Particle.SPLASH, to.clone().add(0, 0.05, 0), 2, 0.1, 0.0, 0.1, 0.05);
-                        }
+                    // 移動時の水しぶきパーティクル
+                    if (event.getFrom().getX() != event.getTo().getX() || event.getFrom().getZ() != event.getTo().getZ()) {
+                        player.getWorld().spawnParticle(Particle.SPLASH, loc.clone().add(0, 0.05, 0), 2, 0.15, 0.0, 0.15, 0.05);
                     }
                 }
             }

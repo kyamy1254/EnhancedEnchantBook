@@ -84,7 +84,7 @@ public class LoreEnchantRenderer {
         String lang = plugin.getConfigManager().getLanguage();
         List<String> enchantLines = new ArrayList<>();
 
-        // 1. 限界突破バニラエンチャントの検出・表示
+        // 1. 限界突破バニラエンチャントの検出・表示 (鋭さ VI など)
         String displayColor = ChatColor.translateAlternateColorCodes('&',
                 plugin.getConfigManager().getVanillaLimitsConfig().getString("display-color", "&9"));
 
@@ -103,21 +103,13 @@ public class LoreEnchantRenderer {
             }
         }
 
-        // 2. カスタムエンチャントの検出・表示
-        Map<CustomEnchant, Integer> customEnchants = plugin.getRegistry().getEnchantsOnItem(item);
-        boolean isBook = (item.getType() == Material.ENCHANTED_BOOK);
+        // 2. エンチャント本の場合のみ説明文をLoreに追加
+        if (item.getType() == Material.ENCHANTED_BOOK) {
+            Map<CustomEnchant, Integer> customEnchants = plugin.getRegistry().getEnchantsOnItem(item);
+            for (Map.Entry<CustomEnchant, Integer> entry : customEnchants.entrySet()) {
+                CustomEnchant custom = entry.getKey();
+                ChatColor tierColor = custom.getTier().getColor();
 
-        for (Map.Entry<CustomEnchant, Integer> entry : customEnchants.entrySet()) {
-            CustomEnchant custom = entry.getKey();
-            int level = entry.getValue();
-            String name = custom.getName(lang);
-            String roman = RomanNumerals.toRoman(level);
-            ChatColor tierColor = custom.getTier().getColor();
-
-            enchantLines.add(tierColor + name + " " + roman + "§x§e§e§b");
-
-            // エンチャント本の場合は説明・適用対象・TierもLoreに付与
-            if (isBook) {
                 enchantLines.add(ChatColor.DARK_GRAY + CustomEnchant.getTargetItemDescription(custom.getId(), lang) + "§x§e§e§b");
                 enchantLines.add("§x§e§e§b");
                 enchantLines.add(ChatColor.GRAY + custom.getDescription(lang) + "§x§e§e§b");
@@ -126,7 +118,6 @@ public class LoreEnchantRenderer {
             }
         }
 
-        // 先頭にエンチャントLoreを挿入
         if (!enchantLines.isEmpty()) {
             lore.addAll(0, enchantLines);
         }
