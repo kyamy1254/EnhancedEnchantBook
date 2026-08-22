@@ -78,13 +78,13 @@ public class LoreEnchantRenderer {
             lore = new ArrayList<>();
         }
 
-        // 既存の管理対象エンチャント行を除去
-        lore.removeIf(line -> line.startsWith("§7[EEB]") || line.startsWith("§9[EEB]") || line.contains("§x§e§e§b"));
+        // 1. 既存のカスタムエンチャント関連のLore行を徹底的にクリーニング
+        cleanCustomLore(lore);
 
         String lang = plugin.getConfigManager().getLanguage();
         List<String> enchantLines = new ArrayList<>();
 
-        // 1. 限界突破バニラエンチャントの検出・表示 (鋭さ VI など)
+        // 2. 限界突破バニラエンチャントのみLoreに描画 (鋭さ VI など)
         String displayColor = ChatColor.translateAlternateColorCodes('&',
                 plugin.getConfigManager().getVanillaLimitsConfig().getString("display-color", "&9"));
 
@@ -103,7 +103,7 @@ public class LoreEnchantRenderer {
             }
         }
 
-        // 2. エンチャント本の場合のみ説明文をLoreに追加
+        // 3. エンチャント本（ENCHANTED_BOOK）の場合のみ説明・対象・TierをLoreに追加
         if (item.getType() == Material.ENCHANTED_BOOK) {
             Map<CustomEnchant, Integer> customEnchants = plugin.getRegistry().getEnchantsOnItem(item);
             for (Map.Entry<CustomEnchant, Integer> entry : customEnchants.entrySet()) {
@@ -122,8 +122,60 @@ public class LoreEnchantRenderer {
             lore.addAll(0, enchantLines);
         }
 
-        meta.setLore(lore);
+        meta.setLore(lore.isEmpty() ? null : lore);
         item.setItemMeta(meta);
+    }
+
+    private void cleanCustomLore(List<String> lore) {
+        if (lore == null || lore.isEmpty()) return;
+
+        Set<String> customNames = new HashSet<>();
+        Set<String> customDescriptions = new HashSet<>();
+        for (CustomEnchant ce : plugin.getRegistry().getAllEnchants()) {
+            customNames.add(ChatColor.stripColor(ce.getName("ja")).toLowerCase());
+            customNames.add(ChatColor.stripColor(ce.getName("en")).toLowerCase());
+            customDescriptions.add(ChatColor.stripColor(ce.getDescription("ja")));
+            customDescriptions.add(ChatColor.stripColor(ce.getDescription("en")));
+        }
+
+        lore.removeIf(line -> {
+            if (line == null) return true;
+            if (line.contains("§x§e§e§b") || line.startsWith("§7[EEB]") || line.startsWith("§9[EEB]")) {
+                return true;
+            }
+            String stripped = ChatColor.stripColor(line).trim();
+            if (stripped.isEmpty()) {
+                return false;
+            }
+
+            if (stripped.startsWith("適用対象:") || stripped.startsWith("Applicable:") ||
+                    stripped.startsWith("[コモン]") || stripped.startsWith("[アンコモン]") ||
+                    stripped.startsWith("[レア]") || stripped.startsWith("[エピック]") ||
+                    stripped.startsWith("[レジェンダリー]") || stripped.startsWith("[アーティファクト]")) {
+                return true;
+            }
+
+            if (customDescriptions.contains(stripped)) {
+                return true;
+            }
+
+            for (String cName : customNames) {
+                if (stripped.toLowerCase().startsWith(cName)) {
+                    return true;
+                }
+            }
+
+            return false;
+        });
+
+        // 連続する空行を整理
+        for (int i = lore.size() - 1; i >= 0; i--) {
+            if (lore.get(i).trim().isEmpty()) {
+                if (i == 0 || i == lore.size() - 1 || lore.get(i - 1).trim().isEmpty()) {
+                    lore.remove(i);
+                }
+            }
+        }
     }
 
     public static String getVanillaEnchantName(String key, String lang) {

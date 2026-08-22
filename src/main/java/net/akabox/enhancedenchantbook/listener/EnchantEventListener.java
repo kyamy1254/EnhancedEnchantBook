@@ -50,6 +50,7 @@ public class EnchantEventListener implements Listener {
     private final Set<UUID> processingPlayers = Collections.newSetFromMap(new ConcurrentHashMap<>());
     private final Map<UUID, Double> activeHarpoonArrows = new ConcurrentHashMap<>();
     private final Set<UUID> activeFrozenArrows = Collections.newSetFromMap(new ConcurrentHashMap<>());
+    private final Map<UUID, Long> autoShotCooldowns = new ConcurrentHashMap<>();
 
     private static final NamespacedKey AGILITY_KEY = new NamespacedKey("enhancedenchantbook", "agility_speed");
     private static final NamespacedKey ANTIGRAVITY_KEY = new NamespacedKey("enhancedenchantbook", "antigravity_gravity");
@@ -100,9 +101,9 @@ public class EnchantEventListener implements Listener {
     }
 
     // =========================================================================
-    // 2. ブロック破壊系 (採掘・林業・農業・精錬・テレポート)
+    // 2. ブロック破壊系 (wide_mining, lumberjack, wide_harvesting, auto_plant, wide_mowing, experience_boost)
     // =========================================================================
-    @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onBlockBreak(BlockBreakEvent event) {
         Player player = event.getPlayer();
         if (processingPlayers.contains(player.getUniqueId())) return;
@@ -111,46 +112,62 @@ public class EnchantEventListener implements Listener {
         if (tool.getType().isAir()) return;
 
         Block block = event.getBlock();
-        Material blockType = block.getType();
 
-        // 2.1 一括伐採 (lumberjack)
-        LumberjackEnchant lumberjack = (LumberjackEnchant) plugin.getRegistry().getEnchant("lumberjack");
-        if (lumberjack != null && lumberjack.isEnabled() && lumberjack.getLevel(tool) > 0 && lumberjack.isLog(blockType)) {
-            handleLumberjack(player, tool, block, lumberjack);
-            return;
-        }
-
-        // 2.2 採掘範囲 (wide_mining)
+        // 2.1 採掘範囲 (wide_mining)
         WideMiningEnchant wideMining = (WideMiningEnchant) plugin.getRegistry().getEnchant("wide_mining");
         if (wideMining != null && wideMining.isEnabled() && wideMining.getLevel(tool) > 0) {
-            handleWideMining(player, tool, block, wideMining);
+            if (wideMining.isPickaxeTarget(block.getType()) || wideMining.isShovelTarget(block.getType())) {
+                handleWideMining(player, tool, block, wideMining);
+            }
+        }
+
+        // 2.2 一括伐採 (lumberjack)
+        LumberjackEnchant lumberjack = (LumberjackEnchant) plugin.getRegistry().getEnchant("lumberjack");
+        if (lumberjack != null && lumberjack.isEnabled() && lumberjack.getLevel(tool) > 0) {
+            if (lumberjack.isLog(block.getType())) {
+                handleLumberjack(player, tool, block, lumberjack);
+            }
         }
 
         // 2.3 収穫範囲 (wide_harvesting)
         WideHarvestingEnchant wideHarvesting = (WideHarvestingEnchant) plugin.getRegistry().getEnchant("wide_harvesting");
-        if (wideHarvesting != null && wideHarvesting.isEnabled() && wideHarvesting.getLevel(tool) > 0 && wideHarvesting.isCrop(blockType)) {
-            handleWideHarvesting(player, tool, block, wideHarvesting);
+        if (wideHarvesting != null && wideHarvesting.isEnabled() && wideHarvesting.getLevel(tool) > 0) {
+            if (wideHarvesting.isCrop(block.getType()) && block.getBlockData() instanceof Ageable ageable) {
+                if (ageable.getAge() >= ageable.getMaximumAge()) {
+                    handleWideHarvesting(player, tool, block, wideHarvesting);
+                }
+            }
         }
 
-        // 2.4 種蒔き効率 (auto_plant)
+        // 2.4 種蒔き効率 (auto_plant - 単体収穫時)
         AutoPlantEnchant autoPlant = (AutoPlantEnchant) plugin.getRegistry().getEnchant("auto_plant");
-        if (autoPlant != null && autoPlant.isEnabled() && autoPlant.getLevel(tool) > 0 && block.getBlockData() instanceof Ageable ageable) {
-            if (ageable.getAge() >= ageable.getMaximumAge()) {
-                Bukkit.getScheduler().runTask(plugin, () -> {
-                    if (block.getType().isAir() || block.getType() == Material.WATER) {
-                        block.setType(blockType);
-                    }
-                });
+        if (autoPlant != null && autoPlant.isEnabled() && autoPlant.getLevel(tool) > 0) {
+            if (WideHarvestingEnchant.CROPS.contains(block.getType()) && block.getBlockData() instanceof Ageable ageable) {
+                if (ageable.getAge() >= ageable.getMaximumAge()) {
+                    Material cropType = block.getType();
+                    Bukkit.getScheduler().runTask(plugin, () -> {
+                        Block below = block.getRelative(BlockFace.DOWN);
+                        if (below.getType() == Material.FARMLAND || below.getType() == Material.SOUL_SAND) {
+                            block.setType(cropType);
+                            if (block.getBlockData() instanceof Ageable newAgeable) {
+                                newAgeable.setAge(0);
+                                block.setBlockData(newAgeable);
+                            }
+                        }
+                    });
+                }
             }
         }
 
         // 2.5 草刈特効 (wide_mowing)
         WideMowingEnchant wideMowing = (WideMowingEnchant) plugin.getRegistry().getEnchant("wide_mowing");
-        if (wideMowing != null && wideMowing.isEnabled() && wideMowing.getLevel(tool) > 0 && wideMowing.isMowable(blockType)) {
-            handleWideMowing(player, tool, block);
+        if (wideMowing != null && wideMowing.isEnabled() && wideMowing.getLevel(tool) > 0) {
+            if (WideMowingEnchant.MOWABLE.contains(block.getType())) {
+                handleWideMowing(player, tool, block);
+            }
         }
 
-        // 2.6 叡智 (experience_boost - 経験値増加)
+        // 2.6 叡智 (experience_boost - 採掘経験値増加)
         ExperienceBoostEnchant expBoost = (ExperienceBoostEnchant) plugin.getRegistry().getEnchant("experience_boost");
         if (expBoost != null && expBoost.isEnabled()) {
             int lvl = expBoost.getLevel(tool);
@@ -161,33 +178,50 @@ public class EnchantEventListener implements Listener {
     }
 
     // =========================================================================
-    // 3. 耕起 (wide_plowing)
+    // 3. 耕起範囲 (wide_plowing)
     // =========================================================================
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
     public void onPlayerInteract(PlayerInteractEvent event) {
         if (event.getAction() != Action.RIGHT_CLICK_BLOCK) return;
-        Block block = event.getClickedBlock();
-        if (block == null) return;
-
         Player player = event.getPlayer();
-        ItemStack tool = player.getInventory().getItemInMainHand();
-        if (tool.getType().isAir()) return;
+        ItemStack tool = event.getItem();
+        if (tool == null || tool.getType().isAir()) return;
 
         WidePlowingEnchant widePlowing = (WidePlowingEnchant) plugin.getRegistry().getEnchant("wide_plowing");
-        if (widePlowing != null && widePlowing.isEnabled() && widePlowing.getLevel(tool) > 0 && widePlowing.isTillable(block.getType())) {
-            for (int dx = -1; dx <= 1; dx++) {
-                for (int dz = -1; dz <= 1; dz++) {
-                    Block target = block.getRelative(dx, 0, dz);
-                    Block above = target.getRelative(0, 1, 0);
-                    if (widePlowing.isTillable(target.getType()) && (above.getType().isAir() || above.getType() == Material.SHORT_GRASS)) {
-                        if (ProtectionHook.canBreak(plugin, player, target)) {
-                            target.setType(Material.FARMLAND);
-                            if (above.getType() == Material.SHORT_GRASS) above.setType(Material.AIR);
+        if (widePlowing != null && widePlowing.isEnabled() && widePlowing.getLevel(tool) > 0) {
+            Block clicked = event.getClickedBlock();
+            if (clicked != null && widePlowing.isTillable(clicked.getType())) {
+                handleWidePlowing(player, tool, clicked);
+            }
+        }
+    }
+
+    private void handleWidePlowing(Player player, ItemStack tool, Block center) {
+        boolean tilledAny = false;
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                Block b = center.getRelative(dx, 0, dz);
+                Block above = b.getRelative(BlockFace.UP);
+                if (above.getType().isAir() || WideMowingEnchant.MOWABLE.contains(above.getType())) {
+                    if (b.getType() == Material.DIRT || b.getType() == Material.GRASS_BLOCK || b.getType() == Material.DIRT_PATH) {
+                        if (ProtectionHook.canBreak(plugin, player, b)) {
+                            if (!above.getType().isAir()) {
+                                above.breakNaturally();
+                            }
+                            b.setType(Material.FARMLAND);
+                            tilledAny = true;
+                        }
+                    } else if (b.getType() == Material.COARSE_DIRT) {
+                        if (ProtectionHook.canBreak(plugin, player, b)) {
+                            b.setType(Material.DIRT);
+                            tilledAny = true;
                         }
                     }
                 }
             }
-            player.playSound(block.getLocation(), Sound.ITEM_HOE_TILL, 1.0f, 1.0f);
+        }
+        if (tilledAny) {
+            player.playSound(center.getLocation(), Sound.ITEM_HOE_TILL, 1.0f, 1.0f);
         }
     }
 
@@ -196,7 +230,7 @@ public class EnchantEventListener implements Listener {
     // =========================================================================
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
     public void onEntityDamage(EntityDamageByEntityEvent event) {
-        // 4.1 偏向 (deflection)
+        // 4.1 偏向 (deflection) - 飛び道具の完全無効化＆カウンター射出 (矢dupe完全防止)
         if (event.getEntity() instanceof Player player && event.getDamager() instanceof Projectile projectile) {
             ItemStack chest = player.getInventory().getChestplate();
             DeflectionEnchant deflection = (DeflectionEnchant) plugin.getRegistry().getEnchant("deflection");
@@ -204,15 +238,18 @@ public class EnchantEventListener implements Listener {
                 int lvl = deflection.getLevel(chest);
                 if (lvl > 0 && ThreadLocalRandom.current().nextDouble() <= deflection.getDeflectChance(lvl)) {
                     event.setCancelled(true);
+                    projectile.remove(); // 飛来矢を完全に消去（矢dupe防止）
+
                     player.playSound(player.getLocation(), Sound.ITEM_SHIELD_BLOCK, 1.0f, 1.5f);
                     player.getWorld().spawnParticle(Particle.CRIT, player.getLocation().add(0, 1, 0), 15, 0.3, 0.3, 0.3, 0.1);
 
-                    // 反射カウンター矢の射出
+                    // 反射カウンター矢の射出 (拾得不可)
                     Vector dir = player.getEyeLocation().getDirection().normalize().multiply(3.0);
                     Arrow counterArrow = player.getWorld().spawnArrow(player.getEyeLocation().add(dir.clone().normalize()), dir, 3.0f, 0.0f);
                     counterArrow.setShooter(player);
                     counterArrow.setCritical(true);
                     counterArrow.setDamage(8.0);
+                    counterArrow.setPickupStatus(AbstractArrow.PickupStatus.CREATIVE_ONLY);
                     return;
                 }
             }
@@ -273,6 +310,7 @@ public class EnchantEventListener implements Listener {
                 }
             }
         }
+
         // 叡智 (experience_boost - モブ討伐経験値増加)
         ExperienceBoostEnchant expBoost = (ExperienceBoostEnchant) plugin.getRegistry().getEnchant("experience_boost");
         if (expBoost != null && expBoost.isEnabled()) {
@@ -314,32 +352,47 @@ public class EnchantEventListener implements Listener {
         ItemStack bow = event.getBow();
         if (bow == null || bow.getType().isAir()) return;
 
-        // 5.0 自動装填 (auto_shot - クロスボウ即座再装填)
+        // 5.0 自動装填 (auto_shot - クロスボウ再装填 & 仕様書準拠クールダウン: Lv1=1.0s, Lv2=0.5s)
         AutoShotEnchant autoShot = (AutoShotEnchant) plugin.getRegistry().getEnchant("auto_shot");
         if (autoShot != null && autoShot.isEnabled() && autoShot.getLevel(bow) > 0 && bow.getType() == Material.CROSSBOW) {
-            Bukkit.getScheduler().runTask(plugin, () -> {
+            int lvl = autoShot.getLevel(bow);
+            long delayTicks = (lvl >= 2) ? 10L : 20L; // Lv1: 1秒 (20t), Lv2: 0.5秒 (10t)
+
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
                 if (!player.isOnline()) return;
-                ItemStack held = player.getInventory().getItemInMainHand();
-                if (held.getType() != Material.CROSSBOW) {
-                    held = player.getInventory().getItemInOffHand();
-                }
-                if (held.getType() == Material.CROSSBOW && held.getItemMeta() instanceof org.bukkit.inventory.meta.CrossbowMeta meta) {
+                ItemStack mainHand = player.getInventory().getItemInMainHand();
+                ItemStack offHand = player.getInventory().getItemInOffHand();
+                ItemStack crossbow = mainHand.getType() == Material.CROSSBOW ? mainHand : (offHand.getType() == Material.CROSSBOW ? offHand : null);
+                if (crossbow == null) return;
+
+                if (crossbow.getItemMeta() instanceof org.bukkit.inventory.meta.CrossbowMeta meta) {
+                    if (!meta.getChargedProjectiles().isEmpty()) return;
+
+                    ItemStack foundAmmo = null;
                     for (ItemStack item : player.getInventory().getContents()) {
                         if (item != null && (item.getType() == Material.ARROW || item.getType() == Material.SPECTRAL_ARROW ||
                                 item.getType() == Material.TIPPED_ARROW || item.getType() == Material.FIREWORK_ROCKET)) {
-                            ItemStack proj = item.clone();
-                            proj.setAmount(1);
-                            meta.addChargedProjectile(proj);
-                            held.setItemMeta(meta);
-                            if (player.getGameMode() != GameMode.CREATIVE) {
-                                item.setAmount(item.getAmount() - 1);
-                            }
-                            player.playSound(player.getLocation(), Sound.ITEM_CROSSBOW_LOADING_END, 0.8f, 1.2f);
+                            foundAmmo = item;
                             break;
                         }
                     }
+
+                    if (foundAmmo != null || player.getGameMode() == GameMode.CREATIVE) {
+                        ItemStack chargedProj = (foundAmmo != null ? foundAmmo.clone() : new ItemStack(Material.ARROW));
+                        chargedProj.setAmount(1);
+                        List<ItemStack> projList = new ArrayList<>();
+                        projList.add(chargedProj);
+                        meta.setChargedProjectiles(projList);
+                        crossbow.setItemMeta(meta);
+
+                        if (foundAmmo != null && player.getGameMode() != GameMode.CREATIVE) {
+                            foundAmmo.setAmount(foundAmmo.getAmount() - 1);
+                        }
+                        player.updateInventory();
+                        player.playSound(player.getLocation(), Sound.ITEM_CROSSBOW_LOADING_END, 0.8f, 1.2f);
+                    }
                 }
-            });
+            }, delayTicks);
         }
 
         // 5.1 ハープーンショット (harpoon_shot)
@@ -394,6 +447,7 @@ public class EnchantEventListener implements Listener {
                         extra.setShooter(player);
                         extra.setDamage(baseArrow.getDamage());
                         extra.setCritical(baseArrow.isCritical());
+                        extra.setPickupStatus(AbstractArrow.PickupStatus.CREATIVE_ONLY);
                         player.playSound(loc, Sound.ENTITY_ARROW_SHOOT, 1.0f, 1.0f);
                     }, delay);
                 }
@@ -476,7 +530,7 @@ public class EnchantEventListener implements Listener {
             }
         }
 
-        // 6.2 反重力落下リセット (antigravity)
+        // 6.2 反重力 (antigravity - 落下ダメージの完全無効化)
         AntigravityEnchant antigravity = (AntigravityEnchant) plugin.getRegistry().getEnchant("antigravity");
         if (antigravity != null && antigravity.isEnabled() && antigravity.getLevel(boots) > 0) {
             if (player.getVelocity().getY() < 0) {
@@ -485,23 +539,69 @@ public class EnchantEventListener implements Listener {
         }
     }
 
+    // 6.3 毒耐性 (anti_venom - 仕様書準拠: 80%短縮, 再生短縮副作用)
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onPotionEffect(EntityPotionEffectEvent event) {
+        if (event.isCancelled()) return;
+        if (event.getCause() == EntityPotionEffectEvent.Cause.PLUGIN) return;
+        if (!(event.getEntity() instanceof Player player)) return;
+
+        ItemStack chest = player.getInventory().getChestplate();
+        AntiVenomEnchant antiVenom = (AntiVenomEnchant) plugin.getRegistry().getEnchant("anti_venom");
+        if (antiVenom == null || !antiVenom.isEnabled() || antiVenom.getLevel(chest) <= 0) return;
+
+        PotionEffect newEffect = event.getNewEffect();
+        if (newEffect == null || newEffect.getDuration() == PotionEffect.INFINITE_DURATION || newEffect.getDuration() < 0) return;
+        PotionEffectType type = newEffect.getType();
+
+        double durationMult = 1.0;
+        if (type == PotionEffectType.POISON || type == PotionEffectType.WITHER ||
+                type == PotionEffectType.NAUSEA || type == PotionEffectType.SLOWNESS) {
+            durationMult = 0.20; // 80% 短縮
+        } else if (type == PotionEffectType.REGENERATION) {
+            durationMult = 0.75; // 副作用: 再生効果 25% 短縮
+        }
+
+        if (durationMult < 1.0) {
+            int newDuration = Math.max(1, (int) (newEffect.getDuration() * durationMult));
+            PotionEffect modifiedEffect = new PotionEffect(type, newDuration, newEffect.getAmplifier(),
+                    newEffect.isAmbient(), newEffect.hasParticles(), newEffect.hasIcon());
+            event.setCancelled(true);
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (player.isOnline()) {
+                    player.addPotionEffect(modifiedEffect);
+                }
+            });
+        }
+    }
+
+    // 6.3.1 毒耐性: 魔法・毒・ウィザーダメージ 75% 軽減
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onMagicDamage(EntityDamageEvent event) {
         if (!(event.getEntity() instanceof Player player)) return;
         ItemStack chest = player.getInventory().getChestplate();
 
         AntiVenomEnchant antiVenom = (AntiVenomEnchant) plugin.getRegistry().getEnchant("anti_venom");
         if (antiVenom != null && antiVenom.isEnabled() && antiVenom.getLevel(chest) > 0) {
-            PotionEffect newEffect = event.getNewEffect();
-            if (newEffect != null) {
-                PotionEffectType type = newEffect.getType();
-                if (type == PotionEffectType.POISON || type == PotionEffectType.WITHER ||
-                        type == PotionEffectType.NAUSEA || type == PotionEffectType.SLOWNESS) {
-                    int duration = (int) (newEffect.getDuration() * 0.20);
-                    event.setCancelled(true);
-                    player.addPotionEffect(new PotionEffect(type, duration, newEffect.getAmplifier(), newEffect.isAmbient(), newEffect.hasParticles()));
-                }
+            EntityDamageEvent.DamageCause cause = event.getCause();
+            if (cause == EntityDamageEvent.DamageCause.MAGIC ||
+                    cause == EntityDamageEvent.DamageCause.POISON ||
+                    cause == EntityDamageEvent.DamageCause.WITHER) {
+                event.setDamage(event.getDamage() * 0.25);
             }
+        }
+    }
+
+    // 6.3.2 毒耐性 副作用: 回復ポーションの魔法回復量 10% 減少
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onMagicHeal(EntityRegainHealthEvent event) {
+        if (!(event.getEntity() instanceof Player player)) return;
+        if (event.getRegainReason() != EntityRegainHealthEvent.RegainReason.MAGIC) return;
+
+        ItemStack chest = player.getInventory().getChestplate();
+        AntiVenomEnchant antiVenom = (AntiVenomEnchant) plugin.getRegistry().getEnchant("anti_venom");
+        if (antiVenom != null && antiVenom.isEnabled() && antiVenom.getLevel(chest) > 0) {
+            event.setAmount(event.getAmount() * 0.90);
         }
     }
 
@@ -567,7 +667,7 @@ public class EnchantEventListener implements Listener {
     }
 
     // =========================================================================
-    // ヘルパー: 採掘・伐採・草刈
+    // ヘルパー: 採掘・伐採・草刈・収穫
     // =========================================================================
     private void handleWideMining(Player player, ItemStack tool, Block center, WideMiningEnchant enchant) {
         boolean isPick = tool.getType().name().endsWith("_PICKAXE");
@@ -580,9 +680,11 @@ public class EnchantEventListener implements Listener {
                     for (int dz = -1; dz <= 1; dz++) {
                         if (dx == 0 && dy == 0 && dz == 0) continue;
                         Block target = center.getRelative(dx, dy, dz);
-                        Material mat = target.getType();
-
-                        if ((isPick && enchant.isPickaxeTarget(mat)) || (isShovel && enchant.isShovelTarget(mat))) {
+                        if (isPick && enchant.isPickaxeTarget(target.getType())) {
+                            if (ProtectionHook.canBreak(plugin, player, target)) {
+                                target.breakNaturally(tool);
+                            }
+                        } else if (isShovel && enchant.isShovelTarget(target.getType())) {
                             if (ProtectionHook.canBreak(plugin, player, target)) {
                                 target.breakNaturally(tool);
                             }
@@ -596,6 +698,9 @@ public class EnchantEventListener implements Listener {
     }
 
     private void handleWideHarvesting(Player player, ItemStack tool, Block center, WideHarvestingEnchant enchant) {
+        AutoPlantEnchant autoPlant = (AutoPlantEnchant) plugin.getRegistry().getEnchant("auto_plant");
+        boolean hasAutoPlant = autoPlant != null && autoPlant.isEnabled() && autoPlant.getLevel(tool) > 0;
+
         processingPlayers.add(player.getUniqueId());
         try {
             for (int dx = -1; dx <= 1; dx++) {
@@ -605,7 +710,20 @@ public class EnchantEventListener implements Listener {
                     if (enchant.isCrop(target.getType()) && target.getBlockData() instanceof Ageable ageable) {
                         if (ageable.getAge() >= ageable.getMaximumAge()) {
                             if (ProtectionHook.canBreak(plugin, player, target)) {
+                                Material cropType = target.getType();
                                 target.breakNaturally(tool);
+                                if (hasAutoPlant) {
+                                    Bukkit.getScheduler().runTask(plugin, () -> {
+                                        Block below = target.getRelative(BlockFace.DOWN);
+                                        if (below.getType() == Material.FARMLAND || below.getType() == Material.SOUL_SAND) {
+                                            target.setType(cropType);
+                                            if (target.getBlockData() instanceof Ageable newAgeable) {
+                                                newAgeable.setAge(0);
+                                                target.setBlockData(newAgeable);
+                                            }
+                                        }
+                                    });
+                                }
                             }
                         }
                     }
@@ -683,20 +801,21 @@ public class EnchantEventListener implements Listener {
                     return;
                 }
 
-                int processed = 0;
-                while (logIdx < logs.size() && processed < 10) {
-                    Block log = logs.get(logIdx++);
-                    if (ProtectionHook.canBreak(plugin, player, log)) {
-                        log.breakNaturally(axe);
-                        processed++;
+                int logsPerTick = 10;
+                for (int i = 0; i < logsPerTick && logIdx < logs.size(); i++, logIdx++) {
+                    Block b = logs.get(logIdx);
+                    if (enchant.isLog(b.getType()) && ProtectionHook.canBreak(plugin, player, b)) {
+                        b.breakNaturally(axe);
                     }
                 }
 
-                while (leafIdx < leaves.size() && processed < 20) {
-                    Block leaf = leaves.get(leafIdx++);
-                    if (ProtectionHook.canBreak(plugin, player, leaf)) {
-                        leaf.breakNaturally(axe);
-                        processed++;
+                if (logIdx >= logs.size()) {
+                    int leavesPerTick = 20;
+                    for (int i = 0; i < leavesPerTick && leafIdx < leaves.size(); i++, leafIdx++) {
+                        Block b = leaves.get(leafIdx);
+                        if (LumberjackEnchant.LEAF_MATERIALS.contains(b.getType()) && ProtectionHook.canBreak(plugin, player, b)) {
+                            b.breakNaturally();
+                        }
                     }
                 }
 

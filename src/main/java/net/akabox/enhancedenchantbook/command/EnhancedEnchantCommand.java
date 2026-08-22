@@ -187,6 +187,14 @@ public class EnhancedEnchantCommand implements CommandExecutor, TabCompleter {
                     MessageUtils.sendMessage(plugin, sender, "invalid-enchantment", p);
                     return true;
                 }
+
+                // アイテム適合性チェック
+                if (!enchant.canEnchantItem(hand)) {
+                    String lang = plugin.getConfigManager().getLanguage();
+                    sender.sendMessage(ChatColor.RED + "このアイテムには付与できません。 " + CustomEnchant.getTargetItemDescription(enchant.getId(), lang));
+                    return true;
+                }
+
                 int level = 1;
                 if (args.length >= 3) {
                     try {
@@ -195,6 +203,7 @@ public class EnhancedEnchantCommand implements CommandExecutor, TabCompleter {
                         level = 1;
                     }
                 }
+                level = Math.max(1, Math.min(level, enchant.getMaxLevel()));
                 enchant.applyToItem(hand, level);
                 plugin.getAnvilListener().getRenderer().updateLore(hand);
 
