@@ -31,6 +31,6 @@ villagers:
 
 # モブ討伐ドロップ設定
 mob-drops:
-  enabled: true
+  enabled: false
   boss-drop-chance: 0.50 # ボス討伐時の確定/高確率ドロップ
   monster-drop-chance: 0.015 # 通常モンスター討伐時の微小ドロップ確率 (1.5%)

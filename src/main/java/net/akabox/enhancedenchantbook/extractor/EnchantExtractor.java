@@ -1,7 +1,6 @@
 package net.akabox.enhancedenchantbook.extractor;
 
 import net.akabox.enhancedenchantbook.EnhancedEnchantBookPlugin;
-import net.akabox.enhancedenchantbook.anvil.LoreEnchantRenderer;
 import net.akabox.enhancedenchantbook.enchantment.CustomEnchant;
 import net.akabox.enhancedenchantbook.util.MessageUtils;
 import org.bukkit.Material;
@@ -23,11 +22,9 @@ import java.util.Map;
 public class EnchantExtractor {
 
     private final EnhancedEnchantBookPlugin plugin;
-    private final LoreEnchantRenderer renderer;
 
     public EnchantExtractor(EnhancedEnchantBookPlugin plugin) {
         this.plugin = plugin;
-        this.renderer = new LoreEnchantRenderer(plugin);
     }
 
     /**
@@ -97,13 +94,9 @@ public class EnchantExtractor {
                 storageMeta.addStoredEnchant(entry.getKey(), entry.getValue(), true);
                 book.setItemMeta(storageMeta);
             }
-            renderer.updateLore(book);
             generatedBooks.add(book);
             mainHand.removeEnchantment(entry.getKey());
         }
-
-        // メインハンドアイテムのLore更新
-        renderer.updateLore(mainHand);
 
         // 経験値消費
         if (player.getGameMode() != org.bukkit.GameMode.CREATIVE) {

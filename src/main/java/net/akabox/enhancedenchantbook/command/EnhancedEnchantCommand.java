@@ -205,7 +205,6 @@ public class EnhancedEnchantCommand implements CommandExecutor, TabCompleter {
                 }
                 level = Math.max(1, Math.min(level, enchant.getMaxLevel()));
                 enchant.applyToItem(hand, level);
-                plugin.getAnvilListener().getRenderer().updateLore(hand);
 
                 Map<String, String> p = new HashMap<>();
                 p.put("enchant", enchant.getName(plugin.getConfigManager().getLanguage()));

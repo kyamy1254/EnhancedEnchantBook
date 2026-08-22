@@ -5,6 +5,7 @@ import net.akabox.enhancedenchantbook.command.EnhancedEnchantCommand;
 import net.akabox.enhancedenchantbook.config.ConfigManager;
 import net.akabox.enhancedenchantbook.datapack.DatapackExporter;
 import net.akabox.enhancedenchantbook.enchantment.EnchantmentRegistry;
+import net.akabox.enhancedenchantbook.enchanting.EnchantingTableListener;
 import net.akabox.enhancedenchantbook.extractor.EnchantExtractor;
 import net.akabox.enhancedenchantbook.gui.EnchantmentMenuGUI;
 import net.akabox.enhancedenchantbook.listener.EnchantEventListener;
@@ -27,6 +28,7 @@ public class EnhancedEnchantBookPlugin extends JavaPlugin {
     private LootInjectListener lootListener;
     private MobDropListener mobDropListener;
     private EnchantEventListener eventListener;
+    private EnchantingTableListener enchantingTableListener;
     private DatapackExporter datapackExporter;
 
     @Override
@@ -70,6 +72,7 @@ public class EnhancedEnchantBookPlugin extends JavaPlugin {
         this.lootListener = new LootInjectListener(this);
         this.mobDropListener = new MobDropListener(this);
         this.eventListener = new EnchantEventListener(this);
+        this.enchantingTableListener = new EnchantingTableListener(this);
 
         // 4. イベントリスナーの登録
         getServer().getPluginManager().registerEvents(this.anvilListener, this);
@@ -77,6 +80,7 @@ public class EnhancedEnchantBookPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(this.lootListener, this);
         getServer().getPluginManager().registerEvents(this.mobDropListener, this);
         getServer().getPluginManager().registerEvents(this.eventListener, this);
+        getServer().getPluginManager().registerEvents(this.enchantingTableListener, this);
 
         // 5. コマンドの登録
         EnhancedEnchantCommand command = new EnhancedEnchantCommand(this);

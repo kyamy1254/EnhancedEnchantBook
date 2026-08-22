@@ -25,11 +25,9 @@ import java.util.*;
 public class AnvilCombineListener implements Listener {
 
     private final EnhancedEnchantBookPlugin plugin;
-    private final LoreEnchantRenderer renderer;
 
     public AnvilCombineListener(EnhancedEnchantBookPlugin plugin) {
         this.plugin = plugin;
-        this.renderer = new LoreEnchantRenderer(plugin);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -138,8 +136,6 @@ public class AnvilCombineListener implements Listener {
         }
 
         if (changed) {
-            // Lore の更新
-            renderer.updateLore(result);
             event.setResult(result);
 
             // コスト計算
@@ -218,9 +214,5 @@ public class AnvilCombineListener implements Listener {
             meta.addEnchant(enchant, level, true);
         }
         item.setItemMeta(meta);
-    }
-
-    public LoreEnchantRenderer getRenderer() {
-        return renderer;
     }
 }

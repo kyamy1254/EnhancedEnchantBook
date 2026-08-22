@@ -12,6 +12,8 @@ import java.util.Properties;
 
 /**
  * Minecraft 1.21+ / 26.1+ 向けデータパック自動エクスポートクラス
+ * - カスタムエンチャント (enhancedenchantbook:*)
+ * ※ バニラエンチャント (minecraft:*) は上書きせずそのまま保持
  */
 public class DatapackExporter {
 
@@ -50,7 +52,13 @@ public class DatapackExporter {
             deleteRecursively(legacyDir);
         }
 
-        // pack.mcmeta の生成 (26.1+ 対応: min_format: 101, max_format: 101, pack_format: 101)
+        // バニラエンチャントの不要な上書きフォルダが存在する場合は削除
+        File vanillaDir = new File(datapackDir, "data/minecraft/enchantment");
+        if (vanillaDir.exists()) {
+            deleteRecursively(vanillaDir);
+        }
+
+        // pack.mcmeta の生成 (1.21〜26.1+ 全バージョン両対応: min 48 〜 max 105)
         File packMetaFile = new File(datapackDir, "pack.mcmeta");
         String packMetaContent = """
                 {
@@ -64,14 +72,14 @@ public class DatapackExporter {
                 """;
         writeFileIfChanged(packMetaFile, packMetaContent);
 
-        // 各カスタムエンチャントの JSON 出力 (enhancedenchantbook 名前空間のみ)
+        // 1. 各カスタムエンチャントの JSON 出力 (enhancedenchantbook 名前空間のみ)
         for (CustomEnchant enchant : plugin.getRegistry().getAllEnchants()) {
             String json = generateEnchantmentJson(enchant);
             File enchantFile = new File(datapackDir, "data/enhancedenchantbook/enchantment/" + enchant.getId() + ".json");
             writeFileIfChanged(enchantFile, json);
         }
 
-        // エンチャントテーブル出現タグ (replace: false, required: false)
+        // 2. エンチャントテーブル出現タグ (replace: false, required: false)
         File enchantTableTag = new File(datapackDir, "data/minecraft/tags/enchantment/in_enchanting_table.json");
         StringBuilder tableJson = new StringBuilder("""
                 {

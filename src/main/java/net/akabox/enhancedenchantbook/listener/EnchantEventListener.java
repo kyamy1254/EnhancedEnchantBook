@@ -30,6 +30,7 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.metadata.FixedMetadataValue;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
@@ -210,11 +211,13 @@ public class EnchantEventListener implements Listener {
                             }
                             b.setType(Material.FARMLAND);
                             tilledAny = true;
+                            if (consumeToolDurability(player, tool)) return;
                         }
                     } else if (b.getType() == Material.COARSE_DIRT) {
                         if (ProtectionHook.canBreak(plugin, player, b)) {
                             b.setType(Material.DIRT);
                             tilledAny = true;
+                            if (consumeToolDurability(player, tool)) return;
                         }
                     }
                 }
@@ -636,28 +639,60 @@ public class EnchantEventListener implements Listener {
     }
 
     // =========================================================================
-    // ヘルパー: 採掘・伐採・草刈・収穫
+    // ヘルパー: 採掘・伐採・草刈・収穫・耐久値消費
     // =========================================================================
     private void handleWideMining(Player player, ItemStack tool, Block center, WideMiningEnchant enchant) {
         boolean isPick = tool.getType().name().endsWith("_PICKAXE");
         boolean isShovel = tool.getType().name().endsWith("_SHOVEL");
 
-        processingPlayers.add(player.getUniqueId());
-        try {
+        BlockFace face = player.getTargetBlockFace(5);
+        if (face == null) {
+            float pitch = player.getLocation().getPitch();
+            if (pitch > 45 || pitch < -45) {
+                face = pitch > 0 ? BlockFace.DOWN : BlockFace.UP;
+            } else {
+                face = player.getFacing().getOppositeFace();
+            }
+        }
+
+        List<Block> blocksToMine = new ArrayList<>();
+        if (face == BlockFace.UP || face == BlockFace.DOWN) {
+            // 水平平面 (X-Z面)
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    blocksToMine.add(center.getRelative(dx, 0, dz));
+                }
+            }
+        } else if (face == BlockFace.EAST || face == BlockFace.WEST) {
+            // 垂直平面 (Y-Z面)
+            for (int dy = -1; dy <= 1; dy++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    blocksToMine.add(center.getRelative(0, dy, dz));
+                }
+            }
+        } else {
+            // 垂直平面 (X-Y面)
             for (int dx = -1; dx <= 1; dx++) {
                 for (int dy = -1; dy <= 1; dy++) {
-                    for (int dz = -1; dz <= 1; dz++) {
-                        if (dx == 0 && dy == 0 && dz == 0) continue;
-                        Block target = center.getRelative(dx, dy, dz);
-                        if (isPick && enchant.isPickaxeTarget(target.getType())) {
-                            if (ProtectionHook.canBreak(plugin, player, target)) {
-                                target.breakNaturally(tool);
-                            }
-                        } else if (isShovel && enchant.isShovelTarget(target.getType())) {
-                            if (ProtectionHook.canBreak(plugin, player, target)) {
-                                target.breakNaturally(tool);
-                            }
-                        }
+                    blocksToMine.add(center.getRelative(dx, dy, 0));
+                }
+            }
+        }
+
+        processingPlayers.add(player.getUniqueId());
+        try {
+            for (Block target : blocksToMine) {
+                if (target.getLocation().equals(center.getLocation())) continue;
+
+                if (isPick && enchant.isPickaxeTarget(target.getType())) {
+                    if (ProtectionHook.canBreak(plugin, player, target)) {
+                        target.breakNaturally(tool);
+                        if (consumeToolDurability(player, tool)) break;
+                    }
+                } else if (isShovel && enchant.isShovelTarget(target.getType())) {
+                    if (ProtectionHook.canBreak(plugin, player, target)) {
+                        target.breakNaturally(tool);
+                        if (consumeToolDurability(player, tool)) break;
                     }
                 }
             }
@@ -693,6 +728,7 @@ public class EnchantEventListener implements Listener {
                                         }
                                     });
                                 }
+                                if (consumeToolDurability(player, tool)) break;
                             }
                         }
                     }
@@ -714,6 +750,7 @@ public class EnchantEventListener implements Listener {
                         if (WideMowingEnchant.MOWABLE.contains(target.getType())) {
                             if (ProtectionHook.canBreak(plugin, player, target)) {
                                 target.breakNaturally(tool);
+                                if (consumeToolDurability(player, tool)) return;
                             }
                         }
                     }
@@ -773,7 +810,7 @@ public class EnchantEventListener implements Listener {
                 long startTime = System.nanoTime();
                 long limitNanos = 1_000_000L; // 1tick 1ms 制限
 
-                // 1. 原木の破壊処理 (1ms タイムバジェット)
+                // 1. 原木の破壊処理 (1ms タイムバジェット & 耐久値減少)
                 while (logIdx < logs.size()) {
                     if (System.nanoTime() - startTime >= limitNanos) {
                         return; // 1ms到達のため次tickへ繰り越し
@@ -781,6 +818,11 @@ public class EnchantEventListener implements Listener {
                     Block b = logs.get(logIdx++);
                     if (enchant.isLog(b.getType()) && ProtectionHook.canBreak(plugin, player, b)) {
                         b.breakNaturally(axe);
+                        if (consumeToolDurability(player, axe)) {
+                            processingPlayers.remove(player.getUniqueId());
+                            cancel();
+                            return;
+                        }
                     }
                 }
 
@@ -802,5 +844,35 @@ public class EnchantEventListener implements Listener {
                 }
             }
         }.runTaskTimer(plugin, 1L, 1L);
+    }
+
+    /**
+     * 範囲系スキル発動時のツール耐久値消費 (耐久力エンチャント判定付き)
+     */
+    private boolean consumeToolDurability(Player player, ItemStack tool) {
+        if (player.getGameMode() == GameMode.CREATIVE) return false;
+        if (tool == null || !tool.hasItemMeta()) return false;
+        ItemMeta meta = tool.getItemMeta();
+        if (!(meta instanceof org.bukkit.inventory.meta.Damageable damageable)) return false;
+
+        // 耐久力 (Unbreaking) エンチャントの確率判定
+        if (meta.hasEnchant(org.bukkit.enchantments.Enchantment.UNBREAKING)) {
+            int unbreakingLevel = meta.getEnchantLevel(org.bukkit.enchantments.Enchantment.UNBREAKING);
+            if (ThreadLocalRandom.current().nextDouble() < ((double) unbreakingLevel / (unbreakingLevel + 1))) {
+                return false; // 耐久値減少を回避
+            }
+        }
+
+        int maxDur = tool.getType().getMaxDurability();
+        int currentDamage = damageable.getDamage() + 1;
+        damageable.setDamage(currentDamage);
+        tool.setItemMeta(damageable);
+
+        if (currentDamage >= maxDur) {
+            player.getInventory().setItemInMainHand(null);
+            player.playSound(player.getLocation(), Sound.ENTITY_ITEM_BREAK, 1.0f, 1.0f);
+            return true; // ツール破損
+        }
+        return false;
     }
 }

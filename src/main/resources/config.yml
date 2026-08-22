@@ -36,6 +36,16 @@ extractor:
   # 抽出元アイテムを保護するか (falseの場合アイテムは消滅し本だけ残る)
   preserve-item: true
 
+# エンチャント台拡張設定
+enchanting_table:
+  enabled: true
+  # 最大認識本棚数 (バニラ: 15 -> 拡張: 30)
+  max-bookshelves: 30
+  # 最大必要XPレベル (バニラ: 30 -> 拡張: 60)
+  max-level-cost: 60
+  # 限界突破レベル(最大Lv10/X)やカスタムエンチャントの出現を有効化
+  allow-overlevel: true
+
 # ワールド・ブロック保護プラグイン連携 (WorldGuard / GriefPrevention等)
 protection:
   check-block-break: true
