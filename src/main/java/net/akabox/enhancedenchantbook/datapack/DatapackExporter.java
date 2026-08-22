@@ -28,7 +28,17 @@ public class DatapackExporter {
 
         String worldName = resolveLevelName();
         String folderName = plugin.getConfigManager().getConfig().getString("datapack.folder-name", "enhanced_enchantments");
-        File datapackDir = new File(worldName, "datapacks/" + folderName);
+        File worldDir = new File(worldName);
+        if (!worldDir.exists()) {
+            File containerDir = plugin.getServer().getWorldContainer();
+            if (containerDir != null) {
+                File candidate = new File(containerDir, worldName);
+                if (candidate.exists()) {
+                    worldDir = candidate;
+                }
+            }
+        }
+        File datapackDir = new File(worldDir, "datapacks/" + folderName);
 
         if (!datapackDir.exists()) {
             datapackDir.mkdirs();
