@@ -1,0 +1,212 @@
+# ==============================================================================
+# EnhancedEnchantBook - カスタムエンチャント設定 (enchantments.yml)
+# ==============================================================================
+# 全25種類のカスタムエンチャントの有効化、最大レベル、パラメータ設定です。
+
+enchantments:
+  # ----------------------------------------------------------------------------
+  # 採掘・採取系 (Mining & Gathering)
+  # ----------------------------------------------------------------------------
+  wide_mining:
+    enabled: true
+    name: "採掘範囲"
+    max-level: 1
+    tier: RARE
+    durability-cost: 12
+    tool-protection: true
+
+  smelting_touch:
+    enabled: true
+    name: "自動精錬"
+    max-level: 1
+    tier: UNCOMMON
+    sound: true
+
+  telepathy:
+    enabled: true
+    name: "精神感応"
+    max-level: 1
+    tier: RARE
+    sound: true
+
+  experience_boost:
+    enabled: true
+    name: "叡智"
+    max-level: 3
+    tier: UNCOMMON
+    multiplier-per-level: 0.5 # 1レベルにつき+50%経験値
+
+  # ----------------------------------------------------------------------------
+  # 林業系 (Forestry)
+  # ----------------------------------------------------------------------------
+  lumberjack:
+    enabled: true
+    name: "一括伐採"
+    max-level: 1
+    tier: RARE
+    require-axe: true
+    max-logs: 250
+    consume-durability: true
+    particle-effect: true
+    tool-protection: true
+    activation-mode: ALWAYS # ALWAYS, SNEAK, NOT_SNEAK
+    scan-tick-limit-ms: 1
+    destroy-tick-limit-ms: 3
+    message-cooldown-ms: 1000
+
+  # ----------------------------------------------------------------------------
+  # 農業・栽培系 (Agriculture & Farming)
+  # ----------------------------------------------------------------------------
+  wide_harvesting:
+    enabled: true
+    name: "収穫範囲"
+    max-level: 1
+    tier: UNCOMMON
+    durability-cost: 9
+
+  auto_plant:
+    enabled: true
+    name: "種蒔き効率"
+    max-level: 1
+    tier: UNCOMMON
+
+  wide_mowing:
+    enabled: true
+    name: "草刈特効"
+    max-level: 1
+    tier: COMMON
+    radius-xz: 3
+    radius-y: 1
+
+  wide_plowing:
+    enabled: true
+    name: "耕起範囲"
+    max-level: 1
+    tier: COMMON
+    radius: 1
+
+  # ----------------------------------------------------------------------------
+  # 近接戦闘・防御系 (Combat & Defense)
+  # ----------------------------------------------------------------------------
+  bloodsucking:
+    enabled: true
+    name: "吸血"
+    max-level: 3
+    tier: EPIC
+    heal-ratio-per-level: 0.05 # Lv1: 5%, Lv2: 10%, Lv3: 15%
+
+  shield_of_thorn:
+    enabled: true
+    name: "棘の盾"
+    max-level: 3
+    tier: RARE
+    damage-multiplier-per-level: 0.5 # Lv1: 1.0x, Lv2: 1.5x, Lv3: 2.0x
+    base-damage-multiplier: 0.5
+
+  deflection:
+    enabled: true
+    name: "偏向"
+    max-level: 3
+    tier: EPIC
+    chance-lv1: 0.16
+    chance-lv2: 0.32
+    chance-lv3: 0.50
+    counter-arrow-speed: 3.0
+
+  soulbound:
+    enabled: true
+    name: "魂の誓約"
+    max-level: 1
+    tier: LEGENDARY
+    consume-on-death: false # 死亡時にエンチャントを消費するか (false = 永続保持)
+
+  # ----------------------------------------------------------------------------
+  # 遠隔射撃系 (Ranged Combat)
+  # ----------------------------------------------------------------------------
+  auto_shot:
+    enabled: true
+    name: "自動装填"
+    max-level: 1
+    tier: UNCOMMON
+    cooldown-ms: 500
+
+  burst:
+    enabled: true
+    name: "バースト"
+    max-level: 3
+    tier: EPIC
+    spread: 5.0
+    delay-ticks: 2
+
+  bomb_shot:
+    enabled: true
+    name: "ボムショット"
+    max-level: 1
+    tier: EPIC
+    power: 2.0
+    break-blocks: false
+
+  poison_shot:
+    enabled: true
+    name: "ポイズンショット"
+    max-level: 2
+    tier: UNCOMMON
+
+  frozen_shot:
+    enabled: true
+    name: "フローズンショット"
+    max-level: 2
+    tier: UNCOMMON
+
+  harpoon_shot:
+    enabled: true
+    name: "ハープーンショット"
+    max-level: 1
+    tier: RARE
+    speed: 3.0
+
+  # ----------------------------------------------------------------------------
+  # 防具・特殊能力系 (Armor & Mobility)
+  # ----------------------------------------------------------------------------
+  agility:
+    enabled: true
+    name: "俊足"
+    max-level: 2
+    tier: UNCOMMON
+    speed-bonus-lv1: 0.04
+    speed-bonus-lv2: 0.08
+
+  leaping:
+    enabled: true
+    name: "跳躍"
+    max-level: 2
+    tier: UNCOMMON
+
+  antigravity:
+    enabled: true
+    name: "反重力"
+    max-level: 1
+    tier: EPIC
+    gravity-value: 0.025
+
+  anti_venom:
+    enabled: true
+    name: "毒耐性"
+    max-level: 1
+    tier: RARE
+    debuff-reduction: 0.80 # デバフ持続80%短縮
+    magic-damage-reduction: 0.75 # 魔法ダメ75%軽減
+    heal-penalty: 0.10 # 回復ポーション効果10%減少
+    regen-duration-penalty: 0.25 # 再生時間25%短縮
+
+  night_vision:
+    enabled: true
+    name: "暗視"
+    max-level: 1
+    tier: UNCOMMON
+
+  water_walker:
+    enabled: true
+    name: "水面歩行"
+    max-level: 1
+    tier: RARE

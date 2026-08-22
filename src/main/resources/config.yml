@@ -1,0 +1,41 @@
+# ==============================================================================
+# EnhancedEnchantBook - 全体設定 (config.yml)
+# ==============================================================================
+
+# 言語設定: ja (日本語) または en (英語)
+language: ja
+
+# デバッグログの出力
+debug: false
+
+# 1.21+ データパック自動エクスポート
+datapack:
+  auto-export: true
+  folder-name: "enhanced_enchantments"
+
+# パーティクル・サウンド演出
+effects:
+  particles: true
+  sounds: true
+
+# 金床システム全体設定
+anvil:
+  enabled: true
+  # "Too Expensive!" (コスト高すぎ) の制限を解除するか
+  bypass-too-expensive: true
+  # 金床での最大必要レベル上限 (bypass-too-expensiveがtrueのときに適用)
+  max-anvil-cost: 50
+  # エンチャント合成時の基礎追加コスト倍率
+  cost-multiplier: 1.0
+
+# エンチャント抽出 (Extractor) 設定
+extractor:
+  enabled: true
+  # 抽出時に消費する基本経験値レベル
+  cost-per-enchant-level: 2
+  # 抽出元アイテムを保護するか (falseの場合アイテムは消滅し本だけ残る)
+  preserve-item: true
+
+# ワールド・ブロック保護プラグイン連携 (WorldGuard / GriefPrevention等)
+protection:
+  check-block-break: true

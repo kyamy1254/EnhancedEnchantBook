@@ -1,0 +1,27 @@
+name: EnhancedEnchantBook
+version: '${project.version}'
+main: net.akabox.enhancedenchantbook.EnhancedEnchantBookPlugin
+api-version: '1.21'
+author: kyamy
+description: Minecraft 1.21+ 強化・追加エンチャント本プラグイン (バニラ限界突破・25種カスタムエンチャント・金床合成・GUI)
+softdepend: [PlaceholderAPI]
+
+commands:
+  enhancedenchantbook:
+    description: EnhancedEnchantBook メインコマンド
+    aliases: [eeb, enchantbook]
+    permission: enhancedenchantbook.use
+
+permissions:
+  enhancedenchantbook.use:
+    description: EEB基本コマンドの利用権限
+    default: true
+  enhancedenchantbook.admin:
+    description: EEB管理者権限 (give, reload等)
+    default: op
+  enhancedenchantbook.gui:
+    description: EEBカタログGUIの利用権限
+    default: true
+  enhancedenchantbook.extract:
+    description: EEBエンチャント抽出機能の利用権限
+    default: true

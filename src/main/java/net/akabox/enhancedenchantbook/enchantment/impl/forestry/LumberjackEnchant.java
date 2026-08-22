@@ -1,0 +1,76 @@
+package net.akabox.enhancedenchantbook.enchantment.impl.forestry;
+
+import net.akabox.enhancedenchantbook.EnhancedEnchantBookPlugin;
+import net.akabox.enhancedenchantbook.enchantment.CustomEnchant;
+import net.akabox.enhancedenchantbook.enchantment.EnchantmentTier;
+import org.bukkit.Material;
+import org.bukkit.inventory.ItemStack;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * 一括伐採 (lumberjack): 斧で原木を破壊した際に木全体を一括伐採
+ */
+public class LumberjackEnchant extends CustomEnchant {
+
+    public static final Set<Material> LOG_MATERIALS = Set.of(
+            Material.OAK_LOG, Material.SPRUCE_LOG, Material.BIRCH_LOG,
+            Material.JUNGLE_LOG, Material.ACACIA_LOG, Material.DARK_OAK_LOG,
+            Material.MANGROVE_LOG, Material.CHERRY_LOG,
+            Material.CRIMSON_STEM, Material.WARPED_STEM
+    );
+
+    public static final Set<Material> STRIPPED_LOG_MATERIALS = Set.of(
+            Material.STRIPPED_OAK_LOG, Material.STRIPPED_SPRUCE_LOG, Material.STRIPPED_BIRCH_LOG,
+            Material.STRIPPED_JUNGLE_LOG, Material.STRIPPED_ACACIA_LOG, Material.STRIPPED_DARK_OAK_LOG,
+            Material.STRIPPED_MANGROVE_LOG, Material.STRIPPED_CHERRY_LOG,
+            Material.STRIPPED_CRIMSON_STEM, Material.STRIPPED_WARPED_STEM
+    );
+
+    public static final Set<Material> LEAF_MATERIALS = Set.of(
+            Material.OAK_LEAVES, Material.SPRUCE_LEAVES, Material.BIRCH_LEAVES,
+            Material.JUNGLE_LEAVES, Material.ACACIA_LEAVES, Material.DARK_OAK_LEAVES,
+            Material.MANGROVE_LEAVES, Material.CHERRY_LEAVES, Material.AZALEA_LEAVES,
+            Material.FLOWERING_AZALEA_LEAVES, Material.NETHER_WART_BLOCK, Material.WARPED_WART_BLOCK
+    );
+
+    public static final Map<Material, Material> STRIP_TO_LOG = new HashMap<>();
+
+    static {
+        STRIP_TO_LOG.put(Material.STRIPPED_OAK_LOG, Material.OAK_LOG);
+        STRIP_TO_LOG.put(Material.STRIPPED_SPRUCE_LOG, Material.SPRUCE_LOG);
+        STRIP_TO_LOG.put(Material.STRIPPED_BIRCH_LOG, Material.BIRCH_LOG);
+        STRIP_TO_LOG.put(Material.STRIPPED_JUNGLE_LOG, Material.JUNGLE_LOG);
+        STRIP_TO_LOG.put(Material.STRIPPED_ACACIA_LOG, Material.ACACIA_LOG);
+        STRIP_TO_LOG.put(Material.STRIPPED_DARK_OAK_LOG, Material.DARK_OAK_LOG);
+        STRIP_TO_LOG.put(Material.STRIPPED_MANGROVE_LOG, Material.MANGROVE_LOG);
+        STRIP_TO_LOG.put(Material.STRIPPED_CHERRY_LOG, Material.CHERRY_LOG);
+        STRIP_TO_LOG.put(Material.STRIPPED_CRIMSON_STEM, Material.CRIMSON_STEM);
+        STRIP_TO_LOG.put(Material.STRIPPED_WARPED_STEM, Material.WARPED_STEM);
+    }
+
+    public LumberjackEnchant(EnhancedEnchantBookPlugin plugin) {
+        super(plugin, "lumberjack", "一括伐採", "Lumberjack",
+                "斧で原木を破壊した際に、連なる木全体葉ブロックを含めて一括で伐採します。",
+                "Fells an entire connected tree including leaves simultaneously when breaking a log with an axe.",
+                1, EnchantmentTier.RARE);
+    }
+
+    @Override
+    public boolean canEnchantItem(ItemStack item) {
+        if (item == null) return false;
+        return item.getType().name().endsWith("_AXE");
+    }
+
+    public boolean isLog(Material mat) {
+        return LOG_MATERIALS.contains(mat) || STRIPPED_LOG_MATERIALS.contains(mat);
+    }
+
+    public Material getBaseLog(Material mat) {
+        if (LOG_MATERIALS.contains(mat)) return mat;
+        if (STRIPPED_LOG_MATERIALS.contains(mat)) return STRIP_TO_LOG.getOrDefault(mat, mat);
+        return null;
+    }
+}
