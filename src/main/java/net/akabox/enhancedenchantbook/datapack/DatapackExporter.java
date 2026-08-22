@@ -34,13 +34,14 @@ public class DatapackExporter {
             datapackDir.mkdirs();
         }
 
-        // pack.mcmeta の生成 (1.21+ / 26.1+ 両対応: pack_format 82, supported_formats [48, 101])
+        // pack.mcmeta の生成 (26.1+ 対応: min_format: 101, max_format: 101, pack_format: 101)
         File packMetaFile = new File(datapackDir, "pack.mcmeta");
         String packMetaContent = """
                 {
                   "pack": {
-                    "pack_format": 82,
-                    "supported_formats": [48, 101],
+                    "pack_format": 101,
+                    "min_format": 101,
+                    "max_format": 101,
                     "description": "EnhancedEnchantBook Custom Enchantments Datapack"
                   }
                 }

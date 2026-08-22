@@ -1,7 +1,8 @@
 {
   "pack": {
-    "pack_format": 82,
-    "supported_formats": [48, 101],
+    "pack_format": 101,
+    "min_format": 101,
+    "max_format": 101,
     "description": "EnhancedEnchantBook Custom Enchantments Datapack"
   }
 }
