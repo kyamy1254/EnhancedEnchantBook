@@ -648,12 +648,17 @@ public class EnchantEventListener implements Listener {
             }
         }
 
-        // 跳躍 (leaping)
+        // 跳躍 (leaping - 暗視と同様の常時維持＆脱衣時即時解除)
         LeapingEnchant leaping = (LeapingEnchant) plugin.getRegistry().getEnchant("leaping");
         if (leaping != null && leaping.isEnabled()) {
             int lvl = Math.max(leaping.getLevel(leggings), leaping.getLevel(boots));
             if (lvl > 0) {
                 player.addPotionEffect(new PotionEffect(PotionEffectType.JUMP_BOOST, 400, lvl - 1, false, false, false));
+            } else if (player.hasPotionEffect(PotionEffectType.JUMP_BOOST)) {
+                PotionEffect current = player.getPotionEffect(PotionEffectType.JUMP_BOOST);
+                if (current != null && current.getDuration() <= 400) {
+                    player.removePotionEffect(PotionEffectType.JUMP_BOOST);
+                }
             }
         }
     }
@@ -801,24 +806,32 @@ public class EnchantEventListener implements Listener {
                     return;
                 }
 
-                int logsPerTick = 10;
-                for (int i = 0; i < logsPerTick && logIdx < logs.size(); i++, logIdx++) {
-                    Block b = logs.get(logIdx);
+                long startTime = System.nanoTime();
+                long limitNanos = 1_000_000L; // 1tick 1ms 制限
+
+                // 1. 原木の破壊処理 (1ms タイムバジェット)
+                while (logIdx < logs.size()) {
+                    if (System.nanoTime() - startTime >= limitNanos) {
+                        return; // 1ms到達のため次tickへ繰り越し
+                    }
+                    Block b = logs.get(logIdx++);
                     if (enchant.isLog(b.getType()) && ProtectionHook.canBreak(plugin, player, b)) {
                         b.breakNaturally(axe);
                     }
                 }
 
-                if (logIdx >= logs.size()) {
-                    int leavesPerTick = 20;
-                    for (int i = 0; i < leavesPerTick && leafIdx < leaves.size(); i++, leafIdx++) {
-                        Block b = leaves.get(leafIdx);
-                        if (LumberjackEnchant.LEAF_MATERIALS.contains(b.getType()) && ProtectionHook.canBreak(plugin, player, b)) {
-                            b.breakNaturally();
-                        }
+                // 2. 葉の破壊処理 (1ms タイムバジェット)
+                while (leafIdx < leaves.size()) {
+                    if (System.nanoTime() - startTime >= limitNanos) {
+                        return; // 1ms到達のため次tickへ繰り越し
+                    }
+                    Block b = leaves.get(leafIdx++);
+                    if (LumberjackEnchant.LEAF_MATERIALS.contains(b.getType()) && ProtectionHook.canBreak(plugin, player, b)) {
+                        b.breakNaturally();
                     }
                 }
 
+                // 全ブロック処理完了
                 if (logIdx >= logs.size() && leafIdx >= leaves.size()) {
                     processingPlayers.remove(player.getUniqueId());
                     cancel();
