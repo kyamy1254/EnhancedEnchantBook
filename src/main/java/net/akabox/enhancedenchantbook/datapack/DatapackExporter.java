@@ -34,6 +34,12 @@ public class DatapackExporter {
             datapackDir.mkdirs();
         }
 
+        // 旧バージョンの rppacks ディレクトリが存在する場合は重複を防ぐため削除
+        File legacyDir = new File(datapackDir, "data/rppacks");
+        if (legacyDir.exists()) {
+            deleteRecursively(legacyDir);
+        }
+
         // pack.mcmeta の生成 (26.1+ 対応: min_format: 101, max_format: 101, pack_format: 101)
         File packMetaFile = new File(datapackDir, "pack.mcmeta");
         String packMetaContent = """
@@ -48,17 +54,11 @@ public class DatapackExporter {
                 """;
         writeFileIfChanged(packMetaFile, packMetaContent);
 
-        // 各カスタムエンチャントの JSON 出力
+        // 各カスタムエンチャントの JSON 出力 (enhancedenchantbook 名前空間のみ)
         for (CustomEnchant enchant : plugin.getRegistry().getAllEnchants()) {
             String json = generateEnchantmentJson(enchant);
-
-            // 1. 標準名前空間 (enhancedenchantbook)
             File enchantFile = new File(datapackDir, "data/enhancedenchantbook/enchantment/" + enchant.getId() + ".json");
             writeFileIfChanged(enchantFile, json);
-
-            // 2. 旧RPPacks互換名前空間 (rppacks)
-            File legacyFile = new File(datapackDir, "data/rppacks/enchantment/" + enchant.getId() + ".json");
-            writeFileIfChanged(legacyFile, json);
         }
 
         // エンチャントテーブル出現タグ
@@ -140,6 +140,18 @@ public class DatapackExporter {
             }
         }
         return "world";
+    }
+
+    private void deleteRecursively(File file) {
+        if (file.isDirectory()) {
+            File[] children = file.listFiles();
+            if (children != null) {
+                for (File child : children) {
+                    deleteRecursively(child);
+                }
+            }
+        }
+        file.delete();
     }
 
     private void writeFileIfChanged(File file, String content) {

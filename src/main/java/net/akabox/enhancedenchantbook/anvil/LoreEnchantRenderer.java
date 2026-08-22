@@ -4,11 +4,10 @@ import net.akabox.enhancedenchantbook.EnhancedEnchantBookPlugin;
 import net.akabox.enhancedenchantbook.enchantment.CustomEnchant;
 import net.akabox.enhancedenchantbook.util.RomanNumerals;
 import org.bukkit.ChatColor;
-import org.bukkit.NamespacedKey;
+import org.bukkit.Material;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
-import org.bukkit.persistence.PersistentDataType;
 
 import java.util.*;
 
@@ -106,6 +105,8 @@ public class LoreEnchantRenderer {
 
         // 2. カスタムエンチャントの検出・表示
         Map<CustomEnchant, Integer> customEnchants = plugin.getRegistry().getEnchantsOnItem(item);
+        boolean isBook = (item.getType() == Material.ENCHANTED_BOOK);
+
         for (Map.Entry<CustomEnchant, Integer> entry : customEnchants.entrySet()) {
             CustomEnchant custom = entry.getKey();
             int level = entry.getValue();
@@ -114,9 +115,18 @@ public class LoreEnchantRenderer {
             ChatColor tierColor = custom.getTier().getColor();
 
             enchantLines.add(tierColor + name + " " + roman + "§x§e§e§b");
+
+            // エンチャント本の場合は説明・適用対象・TierもLoreに付与
+            if (isBook) {
+                enchantLines.add(ChatColor.DARK_GRAY + CustomEnchant.getTargetItemDescription(custom.getId(), lang) + "§x§e§e§b");
+                enchantLines.add("§x§e§e§b");
+                enchantLines.add(ChatColor.GRAY + custom.getDescription(lang) + "§x§e§e§b");
+                enchantLines.add("§x§e§e§b");
+                enchantLines.add(ChatColor.DARK_GRAY + "[" + tierColor + custom.getTier().getDisplayName(lang) + ChatColor.DARK_GRAY + "]" + "§x§e§e§b");
+            }
         }
 
-        // 先頭または末尾にエンチャントLoreを挿入
+        // 先頭にエンチャントLoreを挿入
         if (!enchantLines.isEmpty()) {
             lore.addAll(0, enchantLines);
         }

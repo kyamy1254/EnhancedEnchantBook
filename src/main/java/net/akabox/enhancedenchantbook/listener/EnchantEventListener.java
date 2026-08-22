@@ -17,22 +17,20 @@ import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.Ageable;
-import org.bukkit.block.data.type.Leaves;
 import org.bukkit.entity.*;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockDropItemEvent;
 import org.bukkit.event.entity.*;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.Damageable;
 import org.bukkit.metadata.FixedMetadataValue;
-import org.bukkit.potion.PotionData;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.potion.PotionType;
@@ -61,7 +59,48 @@ public class EnchantEventListener implements Listener {
     }
 
     // =========================================================================
-    // 1. ブロック破壊系 (採掘・林業・農業・精錬・テレポート)
+    // 1. ドロップ処理 (自動精錬 smelting_touch & 精神感応 telepathy)
+    // =========================================================================
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBlockDropItem(BlockDropItemEvent event) {
+        Player player = event.getPlayer();
+        ItemStack tool = player.getInventory().getItemInMainHand();
+        if (tool.getType().isAir()) return;
+
+        SmeltingTouchEnchant smelting = (SmeltingTouchEnchant) plugin.getRegistry().getEnchant("smelting_touch");
+        TelepathyEnchant telepathy = (TelepathyEnchant) plugin.getRegistry().getEnchant("telepathy");
+
+        boolean hasSmelt = smelting != null && smelting.isEnabled() && smelting.getLevel(tool) > 0;
+        boolean hasTelepathy = telepathy != null && telepathy.isEnabled() && telepathy.getLevel(tool) > 0;
+
+        if (hasSmelt) {
+            for (Item itemEntity : event.getItems()) {
+                ItemStack itemStack = itemEntity.getItemStack();
+                Material result = smelting.getSmeltedResult(itemStack.getType());
+                if (result != null) {
+                    itemStack.setType(result);
+                    itemEntity.setItemStack(itemStack);
+                    player.getWorld().spawnParticle(Particle.FLAME, itemEntity.getLocation(), 2, 0.1, 0.1, 0.1, 0.02);
+                }
+            }
+        }
+
+        if (hasTelepathy) {
+            Iterator<Item> it = event.getItems().iterator();
+            while (it.hasNext()) {
+                Item itemEntity = it.next();
+                HashMap<Integer, ItemStack> leftover = player.getInventory().addItem(itemEntity.getItemStack());
+                if (leftover.isEmpty()) {
+                    it.remove();
+                } else {
+                    itemEntity.setItemStack(leftover.get(0));
+                }
+            }
+        }
+    }
+
+    // =========================================================================
+    // 2. ブロック破壊系 (採掘・林業・農業・精錬・テレポート)
     // =========================================================================
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
     public void onBlockBreak(BlockBreakEvent event) {
@@ -74,26 +113,26 @@ public class EnchantEventListener implements Listener {
         Block block = event.getBlock();
         Material blockType = block.getType();
 
-        // 1.1 一括伐採 (lumberjack)
+        // 2.1 一括伐採 (lumberjack)
         LumberjackEnchant lumberjack = (LumberjackEnchant) plugin.getRegistry().getEnchant("lumberjack");
         if (lumberjack != null && lumberjack.isEnabled() && lumberjack.getLevel(tool) > 0 && lumberjack.isLog(blockType)) {
             handleLumberjack(player, tool, block, lumberjack);
             return;
         }
 
-        // 1.2 採掘範囲 (wide_mining)
+        // 2.2 採掘範囲 (wide_mining)
         WideMiningEnchant wideMining = (WideMiningEnchant) plugin.getRegistry().getEnchant("wide_mining");
         if (wideMining != null && wideMining.isEnabled() && wideMining.getLevel(tool) > 0) {
             handleWideMining(player, tool, block, wideMining);
         }
 
-        // 1.3 収穫範囲 (wide_harvesting)
+        // 2.3 収穫範囲 (wide_harvesting)
         WideHarvestingEnchant wideHarvesting = (WideHarvestingEnchant) plugin.getRegistry().getEnchant("wide_harvesting");
         if (wideHarvesting != null && wideHarvesting.isEnabled() && wideHarvesting.getLevel(tool) > 0 && wideHarvesting.isCrop(blockType)) {
             handleWideHarvesting(player, tool, block, wideHarvesting);
         }
 
-        // 1.4 種蒔き効率 (auto_plant)
+        // 2.4 種蒔き効率 (auto_plant)
         AutoPlantEnchant autoPlant = (AutoPlantEnchant) plugin.getRegistry().getEnchant("auto_plant");
         if (autoPlant != null && autoPlant.isEnabled() && autoPlant.getLevel(tool) > 0 && block.getBlockData() instanceof Ageable ageable) {
             if (ageable.getAge() >= ageable.getMaximumAge()) {
@@ -105,13 +144,13 @@ public class EnchantEventListener implements Listener {
             }
         }
 
-        // 1.5 草刈特効 (wide_mowing)
+        // 2.5 草刈特効 (wide_mowing)
         WideMowingEnchant wideMowing = (WideMowingEnchant) plugin.getRegistry().getEnchant("wide_mowing");
         if (wideMowing != null && wideMowing.isEnabled() && wideMowing.getLevel(tool) > 0 && wideMowing.isMowable(blockType)) {
             handleWideMowing(player, tool, block);
         }
 
-        // 1.6 叡智 (experience_boost - 経験値増加)
+        // 2.6 叡智 (experience_boost - 経験値増加)
         ExperienceBoostEnchant expBoost = (ExperienceBoostEnchant) plugin.getRegistry().getEnchant("experience_boost");
         if (expBoost != null && expBoost.isEnabled()) {
             int lvl = expBoost.getLevel(tool);
@@ -122,7 +161,7 @@ public class EnchantEventListener implements Listener {
     }
 
     // =========================================================================
-    // 2. 耕起 (wide_plowing)
+    // 3. 耕起 (wide_plowing)
     // =========================================================================
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
     public void onPlayerInteract(PlayerInteractEvent event) {
@@ -153,11 +192,11 @@ public class EnchantEventListener implements Listener {
     }
 
     // =========================================================================
-    // 3. 近接戦闘・防御 (bloodsucking, shield_of_thorn, deflection, soulbound)
+    // 4. 近接戦闘・防御 (bloodsucking, shield_of_thorn, deflection, soulbound)
     // =========================================================================
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
     public void onEntityDamage(EntityDamageByEntityEvent event) {
-        // 3.1 偏向 (deflection)
+        // 4.1 偏向 (deflection)
         if (event.getEntity() instanceof Player player && event.getDamager() instanceof Projectile projectile) {
             ItemStack chest = player.getInventory().getChestplate();
             DeflectionEnchant deflection = (DeflectionEnchant) plugin.getRegistry().getEnchant("deflection");
@@ -179,7 +218,7 @@ public class EnchantEventListener implements Listener {
             }
         }
 
-        // 3.2 棘の盾 (shield_of_thorn)
+        // 4.2 棘の盾 (shield_of_thorn)
         if (event.getEntity() instanceof Player player && player.isBlocking() && event.getDamager() instanceof LivingEntity attacker) {
             ItemStack shield = player.getInventory().getItemInMainHand().getType() == Material.SHIELD ?
                     player.getInventory().getItemInMainHand() : player.getInventory().getItemInOffHand();
@@ -234,6 +273,14 @@ public class EnchantEventListener implements Listener {
                 }
             }
         }
+        // 叡智 (experience_boost - モブ討伐経験値増加)
+        ExperienceBoostEnchant expBoost = (ExperienceBoostEnchant) plugin.getRegistry().getEnchant("experience_boost");
+        if (expBoost != null && expBoost.isEnabled()) {
+            int lvl = expBoost.getLevel(weapon);
+            if (lvl > 0 && event.getDroppedExp() > 0) {
+                event.setDroppedExp((int) Math.round(event.getDroppedExp() * expBoost.getMultiplier(lvl)));
+            }
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -259,7 +306,7 @@ public class EnchantEventListener implements Listener {
     }
 
     // =========================================================================
-    // 4. 射撃系 (auto_shot, burst, bomb_shot, poison_shot, frozen_shot, harpoon_shot)
+    // 5. 射撃系 (auto_shot, burst, bomb_shot, poison_shot, frozen_shot, harpoon_shot)
     // =========================================================================
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
     public void onShootBow(EntityShootBowEvent event) {
@@ -267,7 +314,35 @@ public class EnchantEventListener implements Listener {
         ItemStack bow = event.getBow();
         if (bow == null || bow.getType().isAir()) return;
 
-        // 4.1 ハープーンショット (harpoon_shot)
+        // 5.0 自動装填 (auto_shot - クロスボウ即座再装填)
+        AutoShotEnchant autoShot = (AutoShotEnchant) plugin.getRegistry().getEnchant("auto_shot");
+        if (autoShot != null && autoShot.isEnabled() && autoShot.getLevel(bow) > 0 && bow.getType() == Material.CROSSBOW) {
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (!player.isOnline()) return;
+                ItemStack held = player.getInventory().getItemInMainHand();
+                if (held.getType() != Material.CROSSBOW) {
+                    held = player.getInventory().getItemInOffHand();
+                }
+                if (held.getType() == Material.CROSSBOW && held.getItemMeta() instanceof org.bukkit.inventory.meta.CrossbowMeta meta) {
+                    for (ItemStack item : player.getInventory().getContents()) {
+                        if (item != null && (item.getType() == Material.ARROW || item.getType() == Material.SPECTRAL_ARROW ||
+                                item.getType() == Material.TIPPED_ARROW || item.getType() == Material.FIREWORK_ROCKET)) {
+                            ItemStack proj = item.clone();
+                            proj.setAmount(1);
+                            meta.addChargedProjectile(proj);
+                            held.setItemMeta(meta);
+                            if (player.getGameMode() != GameMode.CREATIVE) {
+                                item.setAmount(item.getAmount() - 1);
+                            }
+                            player.playSound(player.getLocation(), Sound.ITEM_CROSSBOW_LOADING_END, 0.8f, 1.2f);
+                            break;
+                        }
+                    }
+                }
+            });
+        }
+
+        // 5.1 ハープーンショット (harpoon_shot)
         HarpoonShotEnchant harpoon = (HarpoonShotEnchant) plugin.getRegistry().getEnchant("harpoon_shot");
         if (harpoon != null && harpoon.isEnabled() && harpoon.getLevel(bow) > 0) {
             if (event.getProjectile() instanceof AbstractArrow arrow) {
@@ -278,13 +353,13 @@ public class EnchantEventListener implements Listener {
             }
         }
 
-        // 4.2 ボムショット (bomb_shot)
+        // 5.2 ボムショット (bomb_shot)
         BombShotEnchant bomb = (BombShotEnchant) plugin.getRegistry().getEnchant("bomb_shot");
         if (bomb != null && bomb.isEnabled() && bomb.getLevel(bow) > 0) {
             event.getProjectile().setMetadata("eeb_bomb_shot", new FixedMetadataValue(plugin, 1));
         }
 
-        // 4.3 ポイズンショット (poison_shot)
+        // 5.3 ポイズンショット (poison_shot)
         PoisonShotEnchant poison = (PoisonShotEnchant) plugin.getRegistry().getEnchant("poison_shot");
         if (poison != null && poison.isEnabled()) {
             int lvl = poison.getLevel(bow);
@@ -293,7 +368,7 @@ public class EnchantEventListener implements Listener {
             }
         }
 
-        // 4.4 フローズンショット (frozen_shot)
+        // 5.4 フローズンショット (frozen_shot)
         FrozenShotEnchant frozen = (FrozenShotEnchant) plugin.getRegistry().getEnchant("frozen_shot");
         if (frozen != null && frozen.isEnabled()) {
             int lvl = frozen.getLevel(bow);
@@ -303,7 +378,7 @@ public class EnchantEventListener implements Listener {
             }
         }
 
-        // 4.5 バースト (burst)
+        // 5.5 バースト (burst)
         BurstEnchant burst = (BurstEnchant) plugin.getRegistry().getEnchant("burst");
         if (burst != null && burst.isEnabled()) {
             int lvl = burst.getLevel(bow);
@@ -343,7 +418,7 @@ public class EnchantEventListener implements Listener {
     }
 
     // =========================================================================
-    // 5. 防具・移動・バフ系 (agility, leaping, antigravity, anti_venom, night_vision, water_walker)
+    // 6. 防具・移動・バフ系 (agility, leaping, antigravity, anti_venom, night_vision, water_walker)
     // =========================================================================
     @EventHandler
     public void onPlayerJoin(PlayerJoinEvent event) {
@@ -360,24 +435,57 @@ public class EnchantEventListener implements Listener {
         Bukkit.getScheduler().runTask(plugin, () -> updatePlayerModifiers(event.getPlayer()));
     }
 
-    @EventHandler
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onPlayerMove(PlayerMoveEvent event) {
         Player player = event.getPlayer();
         ItemStack boots = player.getInventory().getBoots();
 
-        // 5.1 水面歩行 (water_walker)
+        // 6.1 水面歩行 (water_walker)
         WaterWalkerEnchant waterWalker = (WaterWalkerEnchant) plugin.getRegistry().getEnchant("water_walker");
         if (waterWalker != null && waterWalker.isEnabled() && waterWalker.getLevel(boots) > 0) {
-            Block blockBelow = player.getLocation().getBlock().getRelative(BlockFace.DOWN);
-            if (blockBelow.getType() == Material.WATER && player.getLocation().getBlock().getType().isAir()) {
-                if (player.getVelocity().getY() < 0 && !player.isSneaking()) {
-                    player.setVelocity(player.getVelocity().setY(0));
-                    player.setFallDistance(0);
+            if (!player.isSneaking() && !player.isFlying()) {
+                Location to = event.getTo();
+                Block feetBlock = to.getBlock();
+                Block belowBlock = feetBlock.getRelative(BlockFace.DOWN);
+
+                // 水面に接しているか足元が水の場合
+                if (feetBlock.getType() == Material.WATER) {
+                    double targetY = feetBlock.getY() + 1.0;
+                    if (to.getY() < targetY + 0.1 && to.getY() >= targetY - 0.7) {
+                        Location adjusted = to.clone();
+                        adjusted.setY(targetY);
+                        event.setTo(adjusted);
+
+                        Vector vel = player.getVelocity();
+                        if (vel.getY() < 0) {
+                            vel.setY(0);
+                            player.setVelocity(vel);
+                        }
+                        player.setFallDistance(0);
+
+                        if (event.getFrom().getX() != to.getX() || event.getFrom().getZ() != to.getZ()) {
+                            player.getWorld().spawnParticle(Particle.SPLASH, adjusted, 3, 0.2, 0.0, 0.2, 0.1);
+                        }
+                    }
+                } else if (belowBlock.getType() == Material.WATER && feetBlock.getType().isAir()) {
+                    double targetY = belowBlock.getY() + 1.0;
+                    if (to.getY() <= targetY + 0.05 && to.getY() >= targetY - 0.2) {
+                        Vector vel = player.getVelocity();
+                        if (vel.getY() < 0) {
+                            vel.setY(0);
+                            player.setVelocity(vel);
+                        }
+                        player.setFallDistance(0);
+
+                        if (event.getFrom().getX() != to.getX() || event.getFrom().getZ() != to.getZ()) {
+                            player.getWorld().spawnParticle(Particle.SPLASH, to.clone().add(0, 0.05, 0), 2, 0.1, 0.0, 0.1, 0.05);
+                        }
+                    }
                 }
             }
         }
 
-        // 5.2 反重力落下リセット (antigravity)
+        // 6.2 反重力落下リセット (antigravity)
         AntigravityEnchant antigravity = (AntigravityEnchant) plugin.getRegistry().getEnchant("antigravity");
         if (antigravity != null && antigravity.isEnabled() && antigravity.getLevel(boots) > 0) {
             if (player.getVelocity().getY() < 0) {
@@ -406,7 +514,7 @@ public class EnchantEventListener implements Listener {
         }
     }
 
-    private void updatePlayerModifiers(Player player) {
+    public void updatePlayerModifiers(Player player) {
         if (!player.isOnline()) return;
 
         ItemStack boots = player.getInventory().getBoots();
@@ -438,8 +546,15 @@ public class EnchantEventListener implements Listener {
 
         // 暗視 (night_vision)
         NightVisionEnchant nightVision = (NightVisionEnchant) plugin.getRegistry().getEnchant("night_vision");
-        if (nightVision != null && nightVision.isEnabled() && nightVision.getLevel(helmet) > 0) {
-            player.addPotionEffect(new PotionEffect(PotionEffectType.NIGHT_VISION, 300, 0, false, false, false));
+        if (nightVision != null && nightVision.isEnabled()) {
+            if (nightVision.getLevel(helmet) > 0) {
+                player.addPotionEffect(new PotionEffect(PotionEffectType.NIGHT_VISION, 400, 0, false, false, false));
+            } else if (player.hasPotionEffect(PotionEffectType.NIGHT_VISION)) {
+                PotionEffect current = player.getPotionEffect(PotionEffectType.NIGHT_VISION);
+                if (current != null && current.getDuration() <= 400) {
+                    player.removePotionEffect(PotionEffectType.NIGHT_VISION);
+                }
+            }
         }
 
         // 跳躍 (leaping)
@@ -447,7 +562,7 @@ public class EnchantEventListener implements Listener {
         if (leaping != null && leaping.isEnabled()) {
             int lvl = Math.max(leaping.getLevel(leggings), leaping.getLevel(boots));
             if (lvl > 0) {
-                player.addPotionEffect(new PotionEffect(PotionEffectType.JUMP_BOOST, 300, lvl - 1, false, false, false));
+                player.addPotionEffect(new PotionEffect(PotionEffectType.JUMP_BOOST, 400, lvl - 1, false, false, false));
             }
         }
     }

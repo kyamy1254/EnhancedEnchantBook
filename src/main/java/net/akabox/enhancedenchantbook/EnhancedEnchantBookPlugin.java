@@ -68,6 +68,13 @@ public class EnhancedEnchantBookPlugin extends JavaPlugin {
         // 6. 1.21+ / 26.1+ データパックの自動エクスポート
         this.datapackExporter.exportDatapack();
 
+        // 7. 防具効果（暗視等）の継続維持タスク (1秒ごと)
+        getServer().getScheduler().runTaskTimer(this, () -> {
+            for (org.bukkit.entity.Player player : getServer().getOnlinePlayers()) {
+                this.eventListener.updatePlayerModifiers(player);
+            }
+        }, 20L, 20L);
+
         getLogger().info("=================================================");
         getLogger().info(" EnhancedEnchantBook v" + getPluginMeta().getVersion() + " has been ENABLED!");
         getLogger().info(" Registered " + registry.getAllEnchants().size() + " custom enchantments.");

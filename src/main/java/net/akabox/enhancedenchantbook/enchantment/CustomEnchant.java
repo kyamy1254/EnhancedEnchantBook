@@ -94,7 +94,7 @@ public abstract class CustomEnchant {
     public abstract boolean canEnchantItem(ItemStack item);
 
     /**
-     * 該当アイテムのエンチャントレベルを取得 (PDCまたはバニラエンチャント)
+     * 該当アイテムのエンチャントレベルを取得 (PDCまたはバニラデータパック)
      */
     public int getLevel(ItemStack item) {
         if (item == null || !item.hasItemMeta()) return 0;
@@ -113,7 +113,7 @@ public abstract class CustomEnchant {
             return legacyPdcLevel;
         }
 
-        // 3. バニラデータパック登録エンチャントからの取得 (1.21+ Datapack)
+        // 3. データパック登録エンチャントからの取得 (クリエイティブ等)
         Enchantment bukkitEnchant = Enchantment.getByKey(key);
         if (bukkitEnchant != null) {
             if (meta instanceof EnchantmentStorageMeta storageMeta) {
@@ -122,18 +122,6 @@ public abstract class CustomEnchant {
                 }
             } else if (meta.hasEnchant(bukkitEnchant)) {
                 return meta.getEnchantLevel(bukkitEnchant);
-            }
-        }
-
-        // 旧RPPacksデータパックキーからの取得
-        Enchantment legacyBukkitEnchant = Enchantment.getByKey(legacyKey);
-        if (legacyBukkitEnchant != null) {
-            if (meta instanceof EnchantmentStorageMeta storageMeta) {
-                if (storageMeta.hasStoredEnchant(legacyBukkitEnchant)) {
-                    return storageMeta.getStoredEnchantLevel(legacyBukkitEnchant);
-                }
-            } else if (meta.hasEnchant(legacyBukkitEnchant)) {
-                return meta.getEnchantLevel(legacyBukkitEnchant);
             }
         }
 
@@ -151,13 +139,22 @@ public abstract class CustomEnchant {
         // PDCへの登録
         meta.getPersistentDataContainer().set(key, PersistentDataType.INTEGER, level);
 
-        // バニラデータパックエンチャントが存在する場合はそちらも付与
+        // 二重表記を防ぐため、バニラエンチャントコンポーネントがある場合はクリーンアップ
         Enchantment bukkitEnchant = Enchantment.getByKey(key);
         if (bukkitEnchant != null) {
             if (meta instanceof EnchantmentStorageMeta storageMeta) {
-                storageMeta.addStoredEnchant(bukkitEnchant, level, true);
+                storageMeta.removeStoredEnchant(bukkitEnchant);
             } else {
-                meta.addEnchant(bukkitEnchant, level, true);
+                meta.removeEnchant(bukkitEnchant);
+            }
+        }
+        NamespacedKey legacyKey = new NamespacedKey("rppacks", id);
+        Enchantment legacyBukkit = Enchantment.getByKey(legacyKey);
+        if (legacyBukkit != null) {
+            if (meta instanceof EnchantmentStorageMeta storageMeta) {
+                storageMeta.removeStoredEnchant(legacyBukkit);
+            } else {
+                meta.removeEnchant(legacyBukkit);
             }
         }
 
@@ -187,7 +184,7 @@ public abstract class CustomEnchant {
     }
 
     /**
-     * 指定レベルのエンチャント本アイテムスタックを生成
+     * 指定レベルのエンチャント本アイテムスタックを生成 (説明文・対象・Tier付き)
      */
     public ItemStack createBook(int level) {
         int validLevel = Math.max(1, Math.min(level, getMaxLevel()));
@@ -197,28 +194,40 @@ public abstract class CustomEnchant {
         EnchantmentTier currentTier = getTier();
 
         ItemBuilder builder = new ItemBuilder(Material.ENCHANTED_BOOK)
-                .name(currentTier.getColor() + "エンチャント本: " + name + " " + roman)
+                .name(ChatColor.YELLOW + "エンチャント本")
                 .pdc(key, PersistentDataType.INTEGER, validLevel)
                 .pdc(new NamespacedKey(plugin, "custom_book"), PersistentDataType.BYTE, (byte) 1);
 
         List<String> lore = new ArrayList<>();
-        lore.add(ChatColor.GRAY + "レア度: " + currentTier.getColor() + currentTier.getDisplayName(lang));
-        lore.add(ChatColor.DARK_GRAY + "------------------------");
-        lore.add(ChatColor.YELLOW + getDescription(lang));
-        lore.add(ChatColor.DARK_GRAY + "------------------------");
-        lore.add(ChatColor.GRAY + "金床で対応装備と合成可能です");
+        lore.add(currentTier.getColor() + name + " " + roman + "§x§e§e§b");
+        lore.add(ChatColor.DARK_GRAY + getTargetItemDescription(id, lang));
+        lore.add("");
+        lore.add(ChatColor.GRAY + getDescription(lang));
+        lore.add("");
+        lore.add(ChatColor.DARK_GRAY + "[" + currentTier.getColor() + currentTier.getDisplayName(lang) + ChatColor.DARK_GRAY + "]");
 
         builder.lore(lore);
+        return builder.build();
+    }
 
-        ItemStack book = builder.build();
-
-        // 1.21 データパックのStoredEnchantも付与（可能であれば）
-        Enchantment bukkitEnchant = Enchantment.getByKey(key);
-        if (bukkitEnchant != null && book.getItemMeta() instanceof EnchantmentStorageMeta storageMeta) {
-            storageMeta.addStoredEnchant(bukkitEnchant, validLevel, true);
-            book.setItemMeta(storageMeta);
-        }
-
-        return book;
+    public static String getTargetItemDescription(String id, String lang) {
+        boolean isJa = "ja".equalsIgnoreCase(lang);
+        return switch (id) {
+            case "wide_mining" -> isJa ? "適用対象: ツルハシ, シャベル" : "Applicable: Pickaxe, Shovel";
+            case "smelting_touch" -> isJa ? "適用対象: ツルハシ, シャベル, 斧" : "Applicable: Pickaxe, Shovel, Axe";
+            case "telepathy", "experience_boost" -> isJa ? "適用対象: 全ツール, 武器, 弓" : "Applicable: Tools, Weapons, Bows";
+            case "lumberjack" -> isJa ? "適用対象: 斧" : "Applicable: Axe";
+            case "wide_harvesting", "auto_plant", "wide_mowing", "wide_plowing" -> isJa ? "適用対象: クワ" : "Applicable: Hoe";
+            case "bloodsucking" -> isJa ? "適用対象: 剣, 斧" : "Applicable: Sword, Axe";
+            case "shield_of_thorn" -> isJa ? "適用対象: 盾" : "Applicable: Shield";
+            case "deflection", "anti_venom" -> isJa ? "適用対象: チェストプレート" : "Applicable: Chestplate";
+            case "agility", "antigravity", "water_walker" -> isJa ? "適用対象: ブーツ" : "Applicable: Boots";
+            case "leaping" -> isJa ? "適用対象: レギンス, ブーツ" : "Applicable: Leggings, Boots";
+            case "night_vision" -> isJa ? "適用対象: ヘルメット" : "Applicable: Helmet";
+            case "auto_shot" -> isJa ? "適用対象: クロスボウ" : "Applicable: Crossbow";
+            case "burst", "bomb_shot", "poison_shot", "frozen_shot", "harpoon_shot" -> isJa ? "適用対象: 弓, クロスボウ" : "Applicable: Bow, Crossbow";
+            case "soulbound" -> isJa ? "適用対象: 全アイテム" : "Applicable: All Items";
+            default -> isJa ? "適用対象: 装備アイテム" : "Applicable: Equipment";
+        };
     }
 }
