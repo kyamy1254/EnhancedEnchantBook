@@ -29,23 +29,23 @@
 | `smelting_touch` | 自動精錬 | Smelting Touch | ツルハシ, シャベル, 斧 | 1 | UNCOMMON | 鉄・金・銅・原木・砂・粘土などを採掘時に精錬後アイテムとして即座にドロップ。 |
 | `telepathy` | 精神感応 | Telepathy | 全ツール, 武器, 弓 | 1 | RARE | 破壊ブロックのドロップやモブ討伐ドロップを直接インベントリに回収。 |
 | `experience_boost` | 叡智 | Experience Boost | 全ツール, 武器, 弓 | 3 | UNCOMMON | 採掘時・討伐時の獲得経験値量を増加 (Lv1: +50%, Lv2: +100%, Lv3: +150%)。 |
-| `lumberjack` | 一括伐採 | Lumberjack | 斧 | 1 | RARE | 原木破壊時に木全体と葉ブロックを一括伐採。耐久度保護機能内蔵。 |
+| `lumberjack` | 一括伐採 | Lumberjack | 斧 | 1 | RARE | 原木破壊時に木全体と葉ブロックを一括伐採。1tickあたり1msのCPUタイムバジェット分散破壊によりサーバー負荷・TPS低下を完全防止。耐久度保護機能内蔵。 |
 | `wide_harvesting` | 収穫範囲 | Wide Harvesting | クワ | 1 | UNCOMMON | 成熟作物の収穫時、周囲3x3範囲の作物を一括収穫。 |
-| `auto_plant` | 種蒔き効率 | Auto Plant | クワ | 1 | UNCOMMON | 成熟作物を収穫した際、自動的に種を消費して即座に再植え付け。 |
+| `auto_plant` | 種蒔き効率 | Auto Plant | クワ | 1 | UNCOMMON | 成熟作物を収穫した際、自動的に種を消費して即座に再植え付け。収穫範囲併用時は3x3一括再植え付け。 |
 | `wide_mowing` | 草刈特効 | Wide Mowing | クワ | 1 | COMMON | 雑草やシダを破壊した際、周囲7x7x3範囲の雑草を一括除去。 |
 | `wide_plowing` | 耕起範囲 | Wide Plowing | クワ | 1 | COMMON | 地面を耕した際、周囲3x3範囲の土ブロックを一括で耕地に変換。 |
 | `bloodsucking` | 吸血 | Bloodsucking | 剣, 斧 | 3 | EPIC | 敵撃破時、対象の最大HPの一定割合(Lv1: 5%, Lv2: 10%, Lv3: 15%)を回復。 |
 | `shield_of_thorn` | 棘の盾 | Shield of Thorn | 盾 | 3 | RARE | 盾ガード時、正面からの近接攻撃ダメージを攻撃者に反射(Lv1: 1.0倍, Lv2: 1.5倍, Lv3: 2.0倍)。 |
-| `deflection` | 偏向 | Deflection | チェストプレート | 3 | EPIC | 飛び道具被弾時、確率(Lv1: 16%, Lv2: 32%, Lv3: 50%)で無効化＆カウンタークリティカル矢を射出。 |
+| `deflection` | 偏向 | Deflection | チェストプレート | 3 | EPIC | 飛び道具被弾時、確率(Lv1: 16%, Lv2: 32%, Lv3: 50%)で無効化＆カウンタークリティカル矢を射出(矢dupe防止)。 |
 | `soulbound` | 魂の誓約 | Soulbound | 全アイテム | 1 | LEGENDARY | プレイヤー死亡時にアイテムがドロップせず、インベントリにそのまま保持。 |
-| `auto_shot` | 自動装填 | Auto Shot | クロスボウ | 1 | UNCOMMON | クロスボウ発射後、インベントリから矢や花火を自動的に即座再装填。 |
+| `auto_shot` | 自動装填 | Auto Shot | クロスボウ | 2 | UNCOMMON | クロスボウ発射後、インベントリから矢や花火を自動装填(Lv1: 1.0秒CD, Lv2: 0.5秒CD)。 |
 | `burst` | バースト | Burst | 弓, クロスボウ | 3 | EPIC | 射撃時に連続バースト連射 (Lv1: +1発, Lv2: +2発, Lv3: +3発)。 |
 | `bomb_shot` | ボムショット | Bomb Shot | 弓, クロスボウ | 1 | EPIC | 着弾時に強力な爆発を引き起こす矢を射出。 |
 | `poison_shot` | ポイズンショット | Poison Shot | 弓, クロスボウ | 2 | UNCOMMON | 矢に毒効果を付与 (Lv1: 毒I, Lv2: 毒II)。 |
 | `frozen_shot` | フローズンショット | Frozen Shot | 弓, クロスボウ | 2 | UNCOMMON | 矢に移動速度低下および凍結エフェクトを付与。 |
 | `harpoon_shot` | ハープーンショット | Harpoon Shot | 弓, クロスボウ | 1 | RARE | 重力ゼロ・超高速直進の銛矢を射出。 |
-| `agility` | 俊足 | Agility | ブーツ | 2 | UNCOMMON | 移動速度を常時向上 (Lv1: +20%, Lv2: +40%)。 |
-| `leaping` | 跳躍 | Leaping | レギンス, ブーツ | 2 | UNCOMMON | 跳躍力上昇 (Lv1: 跳躍I, Lv2: 跳躍II) を常時付与。 |
+| `agility` | 俊足 | Agility | ブーツ | 2 | UNCOMMON | 移動速度を常時向上 (Lv1: +50%, Lv2: +100%)。 |
+| `leaping` | 跳躍 | Leaping | レギンス, ブーツ | 2 | UNCOMMON | 跳躍力上昇 (Lv1: 跳躍I, Lv2: 跳躍II) を常時付与（暗視同等ロジック・脱衣時即時解除）。 |
 | `antigravity` | 反重力 | Antigravity | ブーツ | 1 | EPIC | 重力を約1/3(0.025)に低下させ、落下ダメージを完全無効化。 |
 | `anti_venom` | 毒耐性 | Anti Venom | チェストプレート | 1 | RARE | 毒・ウィザー持続80%短縮＆魔法ダメージ75%軽減 (回復効果10%低下の副作用あり)。 |
 | `night_vision` | 暗視 | Night Vision | ヘルメット | 1 | UNCOMMON | ヘルメット装備中に常時暗視効果を付与。 |
