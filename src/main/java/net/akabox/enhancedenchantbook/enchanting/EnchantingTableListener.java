@@ -13,8 +13,6 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.enchantment.EnchantItemEvent;
 import org.bukkit.event.enchantment.PrepareItemEnchantEvent;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.EnchantmentStorageMeta;
-import org.bukkit.inventory.meta.ItemMeta;
 
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
@@ -23,7 +21,8 @@ import java.util.concurrent.ThreadLocalRandom;
  * エンチャント台拡張リスナー
  * - 本棚上限: 最大30個
  * - 必要XPレベル: 最大60レベル
- * - レベルX（上限解放エンチャント）およびカスタムエンチャントの出現に対応
+ * - 予測オファーと付与エンチャントの完全一致
+ * - 適合外アイテムへの誤付与防止
  */
 public class EnchantingTableListener implements Listener {
 
@@ -39,10 +38,10 @@ public class EnchantingTableListener implements Listener {
             return;
         }
 
+        ItemStack item = event.getItem();
         Block table = event.getEnchantBlock();
         int maxBookshelves = plugin.getConfigManager().getConfig().getInt("enchanting_table.max-bookshelves", 30);
         int bookshelves = countBookshelves(table, maxBookshelves);
-
         int maxCost = plugin.getConfigManager().getConfig().getInt("enchanting_table.max-level-cost", 60);
 
         // 3スロットのコスト計算 (本棚30個で最大60レベル)
@@ -64,15 +63,25 @@ public class EnchantingTableListener implements Listener {
                 if (offers[i] != null && costs != null && i < costs.length) {
                     offers[i].setCost(costs[i]);
 
-                    // 高レベルスロット（コスト30以上）で高レベルエンチャント（Lv VI〜X）を提示
-                    if (costs[i] >= 30 && offers[i].getEnchantment() != null) {
-                        Enchantment ench = offers[i].getEnchantment();
+                    Enchantment ench = offers[i].getEnchantment();
+                    if (ench != null) {
                         String key = ench.getKey().getKey().toLowerCase();
-                        int maxLimit = plugin.getConfigManager().getVanillaLimitsConfig().getInt("limits." + key, ench.getMaxLevel());
-                        if (maxLimit > ench.getMaxLevel()) {
-                            int extra = (int) Math.round(((double) (costs[i] - 30) / 30.0) * (maxLimit - ench.getMaxLevel()));
-                            int newLvl = Math.min(maxLimit, ench.getMaxLevel() + extra);
-                            offers[i].setEnchantmentLevel(Math.max(offers[i].getEnchantmentLevel(), newLvl));
+
+                        // カスタムエンチャントのアイテム適合性検証 (不適合ならオファーを修正/除外)
+                        CustomEnchant ce = plugin.getRegistry().getEnchant(key);
+                        if (ce != null && item.getType() != Material.BOOK && !ce.canEnchantItem(item)) {
+                            offers[i] = null;
+                            continue;
+                        }
+
+                        // バニラ上限解放エンチャントのレベル調整 (コスト30以上で最大Lv10/X表示)
+                        if (costs[i] >= 30) {
+                            int maxLimit = plugin.getConfigManager().getVanillaLimitsConfig().getInt("limits." + key, ench.getMaxLevel());
+                            if (maxLimit > ench.getMaxLevel()) {
+                                int extra = (int) Math.round(((double) (costs[i] - 30) / 30.0) * (maxLimit - ench.getMaxLevel()));
+                                int newLvl = Math.min(maxLimit, ench.getMaxLevel() + extra);
+                                offers[i].setEnchantmentLevel(Math.max(offers[i].getEnchantmentLevel(), newLvl));
+                            }
                         }
                     }
                 }
@@ -86,12 +95,22 @@ public class EnchantingTableListener implements Listener {
             return;
         }
 
-        int button = event.whichButton();
         int cost = event.getExpLevelCost();
         ItemStack item = event.getItem();
         Map<Enchantment, Integer> enchantsToAdd = event.getEnchantsToAdd();
 
-        // 1. バニラ限界突破エンチャントの格上げ (コスト30〜60で最大Lv10/Xまで強化)
+        // 1. 不適合なカスタムエンチャントを enchantsToAdd から安全に除外
+        Iterator<Map.Entry<Enchantment, Integer>> iterator = enchantsToAdd.entrySet().iterator();
+        while (iterator.hasNext()) {
+            Map.Entry<Enchantment, Integer> entry = iterator.next();
+            String key = entry.getKey().getKey().getKey().toLowerCase();
+            CustomEnchant ce = plugin.getRegistry().getEnchant(key);
+            if (ce != null && item.getType() != Material.BOOK && !ce.canEnchantItem(item)) {
+                iterator.remove();
+            }
+        }
+
+        // 2. バニラ限界突破エンチャントの格上げ (コスト30〜60で最大Lv10/Xまで強化)
         if (cost >= 25 && plugin.getConfigManager().getConfig().getBoolean("enchanting_table.allow-overlevel", true)) {
             Map<Enchantment, Integer> upgraded = new HashMap<>();
             for (Map.Entry<Enchantment, Integer> entry : enchantsToAdd.entrySet()) {
@@ -101,7 +120,6 @@ public class EnchantingTableListener implements Listener {
                 int maxLimit = plugin.getConfigManager().getVanillaLimitsConfig().getInt("limits." + key, ench.getMaxLevel());
 
                 if (maxLimit > ench.getMaxLevel() && currentLvl >= ench.getMaxLevel()) {
-                    // コスト比率に応じたレベルアップ
                     double ratio = Math.min(1.0, (double) (cost - 25) / 35.0);
                     int bonus = (int) Math.round(ratio * (maxLimit - ench.getMaxLevel()));
                     int finalLvl = Math.min(maxLimit, ench.getMaxLevel() + bonus);
@@ -112,33 +130,6 @@ public class EnchantingTableListener implements Listener {
             }
             enchantsToAdd.clear();
             enchantsToAdd.putAll(upgraded);
-        }
-
-        // 2. 高レベルエンチャント時のカスタムエンチャント抽選付与 (コスト30以上で確率付与)
-        if (cost >= 30) {
-            double customChance = 0.25 + ((double) (cost - 30) / 30.0) * 0.40; // 25% 〜 65%
-            if (ThreadLocalRandom.current().nextDouble() <= customChance) {
-                List<CustomEnchant> applicable = new ArrayList<>();
-                for (CustomEnchant ce : plugin.getRegistry().getAllEnchants()) {
-                    if (ce.isEnabled() && (item.getType() == Material.BOOK || ce.canEnchantItem(item))) {
-                        applicable.add(ce);
-                    }
-                }
-
-                if (!applicable.isEmpty()) {
-                    CustomEnchant selected = applicable.get(ThreadLocalRandom.current().nextInt(applicable.size()));
-                    int lvl = 1;
-                    if (selected.getMaxLevel() > 1 && cost >= 45) {
-                        lvl = Math.min(selected.getMaxLevel(), 2);
-                    }
-                    if (selected.getMaxLevel() >= 3 && cost >= 55) {
-                        lvl = selected.getMaxLevel();
-                    }
-
-                    // 本物のエンチャントコンポーネントまたはPDCへ付与
-                    selected.applyToItem(item, lvl);
-                }
-            }
         }
     }
 

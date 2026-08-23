@@ -13,7 +13,7 @@ import java.util.Properties;
 /**
  * Minecraft 1.21+ / 26.1+ 向けデータパック自動エクスポートクラス
  * - カスタムエンチャント (enhancedenchantbook:*)
- * ※ バニラエンチャント (minecraft:*) は上書きせずそのまま保持
+ * - 厳格なアイテムタグ定義 (誤付与の完全防止)
  */
 public class DatapackExporter {
 
@@ -58,28 +58,33 @@ public class DatapackExporter {
             deleteRecursively(vanillaDir);
         }
 
-        // pack.mcmeta の生成 (1.21〜26.1+ 全バージョン両対応: min 48 〜 max 105)
+        // 1. pack.mcmeta の生成 (1.21〜26.1+ 全バージョン両対応: min 48 〜 max 105)
         File packMetaFile = new File(datapackDir, "pack.mcmeta");
         String packMetaContent = """
                 {
                   "pack": {
-                    "pack_format": 101,
-                    "min_format": 101,
-                    "max_format": 101,
+                    "pack_format": 48,
+                    "supported_formats": {
+                      "min_inclusive": 48,
+                      "max_inclusive": 105
+                    },
                     "description": "EnhancedEnchantBook Custom Enchantments Datapack"
                   }
                 }
                 """;
         writeFileIfChanged(packMetaFile, packMetaContent);
 
-        // 1. 各カスタムエンチャントの JSON 出力 (enhancedenchantbook 名前空間のみ)
+        // 2. カスタムアイテムタグの出力 (対象外アイテムへの付与を完全にブロック)
+        exportItemTags(datapackDir);
+
+        // 3. 各カスタムエンチャントの JSON 出力 (enhancedenchantbook 名前空間)
         for (CustomEnchant enchant : plugin.getRegistry().getAllEnchants()) {
             String json = generateEnchantmentJson(enchant);
             File enchantFile = new File(datapackDir, "data/enhancedenchantbook/enchantment/" + enchant.getId() + ".json");
             writeFileIfChanged(enchantFile, json);
         }
 
-        // 2. エンチャントテーブル出現タグ (replace: false, required: false)
+        // 4. エンチャントテーブル出現タグ (トレジャーエンチャント soulbound は除外)
         File enchantTableTag = new File(datapackDir, "data/minecraft/tags/enchantment/in_enchanting_table.json");
         StringBuilder tableJson = new StringBuilder("""
                 {
@@ -87,12 +92,16 @@ public class DatapackExporter {
                   "values": [
                 """);
         int idx = 0;
-        for (CustomEnchant enchant : plugin.getRegistry().getAllEnchants()) {
+        var tableEnchants = plugin.getRegistry().getAllEnchants().stream()
+                .filter(e -> !e.getId().equals("soulbound"))
+                .toList();
+
+        for (CustomEnchant enchant : tableEnchants) {
             tableJson.append("    {\n");
             tableJson.append("      \"id\": \"enhancedenchantbook:").append(enchant.getId()).append("\",\n");
             tableJson.append("      \"required\": false\n");
             tableJson.append("    }");
-            if (++idx < plugin.getRegistry().getAllEnchants().size()) {
+            if (++idx < tableEnchants.size()) {
                 tableJson.append(",");
             }
             tableJson.append("\n");
@@ -103,10 +112,56 @@ public class DatapackExporter {
         plugin.getLogger().info("Datapack exported to " + datapackDir.getPath());
     }
 
+    private void exportItemTags(File datapackDir) {
+        // pickaxes_and_shovels
+        writeFileIfChanged(new File(datapackDir, "data/enhancedenchantbook/tags/item/pickaxes_and_shovels.json"), """
+                {
+                  "replace": false,
+                  "values": [
+                    "#minecraft:pickaxes",
+                    "#minecraft:shovels"
+                  ]
+                }
+                """);
+
+        // mowing_tools
+        writeFileIfChanged(new File(datapackDir, "data/enhancedenchantbook/tags/item/mowing_tools.json"), """
+                {
+                  "replace": false,
+                  "values": [
+                    "#minecraft:hoes",
+                    "minecraft:shears"
+                  ]
+                }
+                """);
+
+        // swords_and_axes
+        writeFileIfChanged(new File(datapackDir, "data/enhancedenchantbook/tags/item/swords_and_axes.json"), """
+                {
+                  "replace": false,
+                  "values": [
+                    "#minecraft:swords",
+                    "#minecraft:axes"
+                  ]
+                }
+                """);
+
+        // shields
+        writeFileIfChanged(new File(datapackDir, "data/enhancedenchantbook/tags/item/shields.json"), """
+                {
+                  "replace": false,
+                  "values": [
+                    "minecraft:shield"
+                  ]
+                }
+                """);
+    }
+
     private String generateEnchantmentJson(CustomEnchant enchant) {
         String id = enchant.getId();
         String name = enchant.getName("ja");
         int maxLvl = enchant.getMaxLevel();
+        String targetTag = getSupportedItemTag(id);
 
         return String.format("""
                 {
@@ -114,7 +169,8 @@ public class DatapackExporter {
                     "translate": "enchantment.enhancedenchantbook.%s",
                     "fallback": "%s"
                   },
-                  "supported_items": "#minecraft:enchantable/%s",
+                  "supported_items": "%s",
+                  "primary_items": "%s",
                   "weight": %d,
                   "max_level": %d,
                   "min_cost": {
@@ -130,24 +186,27 @@ public class DatapackExporter {
                     "mainhand"
                   ]
                 }
-                """, id, name, getSupportedItemTag(id), enchant.getTier().getDefaultWeight(), maxLvl);
+                """, id, name, targetTag, targetTag, enchant.getTier().getDefaultWeight(), maxLvl);
     }
 
     private String getSupportedItemTag(String id) {
         return switch (id) {
-            case "lumberjack" -> "mining_loot";
-            case "wide_mining", "smelting_touch", "telepathy", "experience_boost" -> "mining";
-            case "wide_harvesting", "auto_plant", "wide_mowing", "wide_plowing" -> "durability";
-            case "auto_shot" -> "crossbow";
-            case "burst", "bomb_shot", "poison_shot", "frozen_shot", "harpoon_shot" -> "bow";
-            case "bloodsucking" -> "weapon";
-            case "shield_of_thorn" -> "durability";
-            case "deflection", "anti_venom" -> "chest_armor";
-            case "agility", "antigravity" -> "foot_armor";
-            case "leaping" -> "leg_armor";
-            case "night_vision" -> "head_armor";
-            case "soulbound" -> "durability";
-            default -> "durability";
+            case "lumberjack" -> "#minecraft:axes";
+            case "wide_mining", "experience_boost" -> "#enhancedenchantbook:pickaxes_and_shovels";
+            case "smelting_touch" -> "#minecraft:pickaxes";
+            case "telepathy" -> "#minecraft:enchantable/mining";
+            case "wide_harvesting", "auto_plant", "wide_plowing" -> "#minecraft:hoes";
+            case "wide_mowing" -> "#enhancedenchantbook:mowing_tools";
+            case "auto_shot" -> "#minecraft:enchantable/crossbow";
+            case "burst", "bomb_shot", "poison_shot", "frozen_shot", "harpoon_shot" -> "#minecraft:enchantable/bow";
+            case "bloodsucking" -> "#enhancedenchantbook:swords_and_axes";
+            case "shield_of_thorn" -> "#enhancedenchantbook:shields";
+            case "deflection", "anti_venom" -> "#minecraft:chest_armor";
+            case "agility", "antigravity" -> "#minecraft:foot_armor";
+            case "leaping" -> "#minecraft:leg_armor";
+            case "night_vision" -> "#minecraft:head_armor";
+            case "soulbound" -> "#minecraft:enchantable/durability";
+            default -> "#minecraft:enchantable/durability";
         };
     }
 
