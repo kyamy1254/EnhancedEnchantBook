@@ -12,21 +12,25 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.enchantment.EnchantItemEvent;
 import org.bukkit.event.enchantment.PrepareItemEnchantEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * エンチャント台拡張リスナー
  * - 本棚上限: 最大30個
  * - 必要XPレベル: 最大60レベル
- * - 予測オファーと付与エンチャントの完全一致
- * - 適合外アイテムへの誤付与防止
+ * - 予測オファーと付与エンチャントの完全一致保証
+ * - 不適合アイテムへの誤付与の完全防止
  */
 public class EnchantingTableListener implements Listener {
 
     private final EnhancedEnchantBookPlugin plugin;
+    private final Map<UUID, EnchantmentOffer[]> activeOffers = new ConcurrentHashMap<>();
 
     public EnchantingTableListener(EnhancedEnchantBookPlugin plugin) {
         this.plugin = plugin;
@@ -58,8 +62,10 @@ public class EnchantingTableListener implements Listener {
         }
 
         EnchantmentOffer[] offers = event.getOffers();
+        EnchantmentOffer[] savedOffers = new EnchantmentOffer[3];
+
         if (offers != null) {
-            for (int i = 0; i < offers.length; i++) {
+            for (int i = 0; i < offers.length && i < 3; i++) {
                 if (offers[i] != null && costs != null && i < costs.length) {
                     offers[i].setCost(costs[i]);
 
@@ -67,14 +73,17 @@ public class EnchantingTableListener implements Listener {
                     if (ench != null) {
                         String key = ench.getKey().getKey().toLowerCase();
 
-                        // カスタムエンチャントのアイテム適合性検証 (不適合ならオファーを修正/除外)
+                        // 1. カスタムエンチャントの適合性チェック (不適合ならアイテムに合った有効なエンチャントに置換)
                         CustomEnchant ce = plugin.getRegistry().getEnchant(key);
                         if (ce != null && item.getType() != Material.BOOK && !ce.canEnchantItem(item)) {
-                            offers[i] = null;
-                            continue;
+                            Enchantment fallback = getFallbackEnchant(item);
+                            offers[i].setEnchantment(fallback);
+                            offers[i].setEnchantmentLevel(Math.min(fallback.getMaxLevel(), Math.max(1, costs[i] / 15)));
+                            ench = fallback;
+                            key = ench.getKey().getKey().toLowerCase();
                         }
 
-                        // バニラ上限解放エンチャントのレベル調整 (コスト30以上で最大Lv10/X表示)
+                        // 2. バニラ上限解放エンチャントのレベル調整 (コスト30以上で最大Lv10/X表示)
                         if (costs[i] >= 30) {
                             int maxLimit = plugin.getConfigManager().getVanillaLimitsConfig().getInt("limits." + key, ench.getMaxLevel());
                             if (maxLimit > ench.getMaxLevel()) {
@@ -84,9 +93,14 @@ public class EnchantingTableListener implements Listener {
                             }
                         }
                     }
+
+                    // プレイヤーに見せているオファーを完全に記憶
+                    savedOffers[i] = new EnchantmentOffer(offers[i].getEnchantment(), offers[i].getEnchantmentLevel(), offers[i].getCost());
                 }
             }
         }
+
+        activeOffers.put(event.getEnchanter().getUniqueId(), savedOffers);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -95,11 +109,28 @@ public class EnchantingTableListener implements Listener {
             return;
         }
 
+        int button = event.whichButton();
         int cost = event.getExpLevelCost();
         ItemStack item = event.getItem();
         Map<Enchantment, Integer> enchantsToAdd = event.getEnchantsToAdd();
 
-        // 1. 不適合なカスタムエンチャントを enchantsToAdd から安全に除外
+        // 1. 提示されていた予測オファーを確定で付与リストへ登録
+        EnchantmentOffer[] saved = activeOffers.remove(event.getEnchanter().getUniqueId());
+        if (saved != null && button >= 0 && button < saved.length && saved[button] != null) {
+            EnchantmentOffer promised = saved[button];
+            if (promised.getEnchantment() != null && promised.getEnchantmentLevel() > 0) {
+                enchantsToAdd.put(promised.getEnchantment(), promised.getEnchantmentLevel());
+
+                // カスタムエンチャントの場合はPDCデータも即時同期
+                String key = promised.getEnchantment().getKey().getKey().toLowerCase();
+                CustomEnchant ce = plugin.getRegistry().getEnchant(key);
+                if (ce != null && (item.getType() == Material.BOOK || ce.canEnchantItem(item))) {
+                    ce.applyToItem(item, promised.getEnchantmentLevel());
+                }
+            }
+        }
+
+        // 2. 不適合なカスタムエンチャントを enchantsToAdd から安全に除外
         Iterator<Map.Entry<Enchantment, Integer>> iterator = enchantsToAdd.entrySet().iterator();
         while (iterator.hasNext()) {
             Map.Entry<Enchantment, Integer> entry = iterator.next();
@@ -110,7 +141,7 @@ public class EnchantingTableListener implements Listener {
             }
         }
 
-        // 2. バニラ限界突破エンチャントの格上げ (コスト30〜60で最大Lv10/Xまで強化)
+        // 3. バニラ限界突破エンチャントの格上げ (コスト30〜60で最大Lv10/Xまで強化)
         if (cost >= 25 && plugin.getConfigManager().getConfig().getBoolean("enchanting_table.allow-overlevel", true)) {
             Map<Enchantment, Integer> upgraded = new HashMap<>();
             for (Map.Entry<Enchantment, Integer> entry : enchantsToAdd.entrySet()) {
@@ -131,6 +162,26 @@ public class EnchantingTableListener implements Listener {
             enchantsToAdd.clear();
             enchantsToAdd.putAll(upgraded);
         }
+    }
+
+    @EventHandler
+    public void onInventoryClose(InventoryCloseEvent event) {
+        activeOffers.remove(event.getPlayer().getUniqueId());
+    }
+
+    @EventHandler
+    public void onPlayerQuit(PlayerQuitEvent event) {
+        activeOffers.remove(event.getPlayer().getUniqueId());
+    }
+
+    private Enchantment getFallbackEnchant(ItemStack item) {
+        if (item == null) return Enchantment.UNBREAKING;
+        String name = item.getType().name();
+        if (name.endsWith("_SWORD")) return Enchantment.SHARPNESS;
+        if (name.endsWith("_PICKAXE") || name.endsWith("_SHOVEL") || name.endsWith("_AXE") || name.endsWith("_HOE")) return Enchantment.EFFICIENCY;
+        if (name.endsWith("_HELMET") || name.endsWith("_CHESTPLATE") || name.endsWith("_LEGGINGS") || name.endsWith("_BOOTS")) return Enchantment.PROTECTION;
+        if (name.endsWith("BOW")) return Enchantment.POWER;
+        return Enchantment.UNBREAKING;
     }
 
     /**
