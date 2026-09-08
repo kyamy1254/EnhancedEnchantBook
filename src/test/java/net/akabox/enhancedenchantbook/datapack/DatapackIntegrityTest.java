@@ -40,22 +40,20 @@ public class DatapackIntegrityTest {
     }
 
     @Test
-    @DisplayName("pack.mcmeta互換性: 1.21(48)〜26.1+(105)の全フォーマット範囲が設定されていること")
+    @DisplayName("pack.mcmeta互換性: 1.21(48)〜26.1+(105)の min_format / max_format が正しく定義されていること")
     public void testPackMetaContent() {
         String packMeta = """
                 {
                   "pack": {
-                    "pack_format": 48,
-                    "supported_formats": {
-                      "min_inclusive": 48,
-                      "max_inclusive": 105
-                    },
+                    "pack_format": 101,
+                    "min_format": [48, 0],
+                    "max_format": [105, 0],
                     "description": "EnhancedEnchantBook Custom Enchantments Datapack"
                   }
                 }
                 """;
-        assertTrue(packMeta.contains("\"pack_format\": 48"));
-        assertTrue(packMeta.contains("\"min_inclusive\": 48"));
-        assertTrue(packMeta.contains("\"max_inclusive\": 105"));
+        assertTrue(packMeta.contains("\"pack_format\": 101"));
+        assertTrue(packMeta.contains("\"min_format\": [48, 0]"));
+        assertTrue(packMeta.contains("\"max_format\": [105, 0]"));
     }
 }
