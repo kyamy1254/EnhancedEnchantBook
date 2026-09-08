@@ -1,7 +1,7 @@
 name: EnhancedEnchantBook
 version: '${project.version}'
 main: net.akabox.enhancedenchantbook.EnhancedEnchantBookPlugin
-api-version: '1.21'
+api-version: '26.1.2'
 author: kyamy
 description: Minecraft 1.21+ 強化・追加エンチャント本プラグイン (バニラ限界突破・25種カスタムエンチャント・金床合成・GUI)
 softdepend: [PlaceholderAPI]
