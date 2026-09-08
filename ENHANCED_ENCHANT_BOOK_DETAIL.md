@@ -1,31 +1,34 @@
 # EnhancedEnchantBook 詳細仕様書 (ENHANCED_ENCHANT_BOOK_DETAIL)
 
-本ドキュメントは、Minecraft 1.21+ / 26.1+ (Paper / Purpur) 向け強化・追加エンチャント本プラグイン `EnhancedEnchantBook` の設計、全25種類のカスタムエンチャント、バニラエンチャント限界突破システム、金床合成ルール、データパック連携、およびコマンド・GUI仕様を網羅した詳細技術仕様書です。
+本ドキュメントは、Minecraft 1.21+ / 26.1+ (Paper / Purpur) 向け強化・追加エンチャント本プラグイン `EnhancedEnchantBook` の設計、全24種類のカスタムエンチャント、バニラエンチャント限界突破システム、金床合成ルール、データパック連携および自動認識・ホットリロード機構、コマンド・GUI、テスト仕様を網羅した詳細技術仕様書です。
 
 ---
 
 ## 1. システムアーキテクチャ概要
 
 ### 1.1 背景と目的
-`RAScraftPluginPack` (RPPacks) に内包されていた19種類のカスタムエンチャントおよびデータパック生成機構を抽出し、以下の強化を施した独立単体プラグインです。
+`RAScraftPluginPack` (RPPacks) に内包されていたカスタムエンチャントおよびデータパック生成機構を抽出し、以下の強化を施した独立単体プラグインです。
 1. **バニラエンチャントの限界突破 (Level-Breaking)**: 鋭さVI~X、効率強化VI~X、防護V~Xなど、バニラ上限を超える強化エンチャントの金床合成・表示・適用。
-2. **新規カスタムエンチャントの拡充 (全25種)**: 自動精錬、精神感応、経験値ブースト、暗視、水面歩行、魂の誓約を追加。
+2. **新規カスタムエンチャントの拡充 (全24種)**: 自動精錬、精神感応、経験値ブースト、暗視、水面歩行、魂の誓約などを追加。
 3. **エンチャント抽出システム (Extractor)**: 装備からエンチャントを剥がして本に還元。
 4. **GUIエンチャントカタログ**: ゲーム内で全エンチャントの説明やデモ本の取得ができる直感的なUI。
-5. **最新 1.21+ / 26.1+ データパック自動出力**: `pack_format: 101` (`[101, 1]`) 対応。
+5. **最新 1.21+ / 26.1+ データパック自動出力と即時有効化**: `pack_format: 101` (`[101, 1]`) 対応。Paper の `DatapackManager` を活用した初回自動有効化およびホットリロード機構を搭載。
+6. **多層面判定による採掘範囲 (Wide Mining)**: 破壊面（上面・下面・東西面・南北面）をミリ秒単位で正確に識別し、自然な3x3採掘を実現。
+7. **包括的テスト環境**: JUnit 5 によるIDE単体テストと、ゲーム内テスト用コマンド・ファンクションスクリプトの双方を配備。
 
 ### 1.2 技術スタック
 - **プラットフォーム**: Paper / Purpur 26.1.2 (Java 21 / 25)
 - **ビルドツール**: Apache Maven 3.9.9 (`pom.xml` / `mvnw.cmd`)
+- **テストフレームワーク**: JUnit Jupiter 5.10.2
 - **パッケージ**: `net.akabox.enhancedenchantbook`
 
 ---
 
-## 2. 全25種 カスタムエンチャント仕様一覧
+## 2. 全24種 カスタムエンチャント仕様一覧
 
 | ID | 名称 (和名) | 英名 | 対応アイテム | 最大Lv | Tier (レア度) | 主な効果・詳細仕様 |
 | :--- | :--- | :--- | :--- | :---: | :---: | :--- |
-| `wide_mining` | 採掘範囲 | Wide Mining | ツルハシ, シャベル | 1 | RARE | 採掘時に周囲3x3範囲を一括破壊。保護領域や指定外ブロックは自動スキップ。 |
+| `wide_mining` | 採掘範囲 | Wide Mining | ツルハシ, シャベル | 1 | RARE | 採掘時に対象面の向きに応じて周囲3x3範囲を一括破壊。保護領域や指定外ブロックは自動スキップ（詳細は2.1参照）。 |
 | `smelting_touch` | 自動精錬 | Smelting Touch | ツルハシ, シャベル, 斧 | 1 | UNCOMMON | 鉄・金・銅・原木・砂・粘土などを採掘時に精錬後アイテムとして即座にドロップ。 |
 | `telepathy` | 精神感応 | Telepathy | 全ツール, 武器, 弓 | 1 | RARE | 破壊ブロックのドロップやモブ討伐ドロップを直接インベントリに回収。 |
 | `experience_boost` | 叡智 | Experience Boost | 全ツール, 武器, 弓 | 3 | UNCOMMON | 採掘時・討伐時の獲得経験値量を増加 (Lv1: +50%, Lv2: +100%, Lv3: +150%)。 |
@@ -49,6 +52,43 @@
 | `antigravity` | 反重力 | Antigravity | ブーツ | 1 | EPIC | 重力を約1/3(0.025)に低下させ、落下ダメージを完全無効化。 |
 | `anti_venom` | 毒耐性 | Anti Venom | チェストプレート | 1 | RARE | 毒・ウィザー持続80%短縮＆魔法ダメージ75%軽減 (回復効果10%低下の副作用あり)。 |
 | `night_vision` | 暗視 | Night Vision | ヘルメット | 1 | UNCOMMON | ヘルメット装備中に常時暗視効果を付与。 |
+
+---
+
+### 2.1 採掘範囲 (Wide Mining) 面判定アルゴリズム仕様
+
+採掘完了時（`BlockBreakEvent`）はブロックが空気化するため、単純なRayTraceでは対象面が `null` になる問題や、視線ピッチ角度による誤認が発生していました。本プラグインでは以下の **3段階多層判定機構 (3-Tier Face Resolution)** を採用しています。
+
+```mermaid
+flowchart TD
+    A[ブロック破壊イベント発生] --> B{Tier 1: クリック面キャッシュ有効?}
+    B -- 同一ブロック & 2秒以内 --> C[キャッシュされたBlockFaceを採用]
+    B -- キャッシュなし/期限切れ --> D{Tier 2: BoundingBox RayTrace成功?}
+    D -- 交差面取得成功 --> E[RayTrace交差面を採用]
+    D -- 失敗 --> F[Tier 3: 相対ベクトル幾何学判定]
+    F --> G[目線からブロック中心へのdx, dy, dzの最大絶対値軸から面を決定]
+    C --> H[採掘範囲の算出]
+    E --> H
+    G --> H
+    H --> I{採掘面の向き}
+    I -- UP / DOWN --> J[水平3x3: X-Z平面 (dx: -1..1, dz: -1..1, dy=0)]
+    I -- EAST / WEST --> K[垂直3x3: Y-Z平面 (dy: -1..1, dz: -1..1, dx=0)]
+    I -- NORTH / SOUTH --> L[垂直3x3: X-Y平面 (dx: -1..1, dy: -1..1, dz=0)]
+```
+
+#### 判定ステップ
+1. **Tier 1 (クリック面キャッシュ)**:
+   - `PlayerInteractEvent (LEFT_CLICK_BLOCK)` および `BlockDamageEvent` 発生時に、プレイヤーが叩いた正確なブロック座標と `BlockFace` を `MineClickRecord` としてキャッシュ（TTL: 2,000ms）。
+   - 同一ブロックの破壊時であれば、プレイヤーが採掘完了直前に視線を逸らした場合でも100%正確に叩いた面を採用。
+2. **Tier 2 (BoundingBox RayTrace)**:
+   - 即時破壊（クリエイティブモードや高効率ツールでの瞬時破壊）などでキャッシュが存在しない場合、プレイヤーの現在目線位置と視線ベクトル（6.0ブロック）を用いて対象ブロックのバウンディングボックスとの精密交点から衝突面を取得。
+3. **Tier 3 (相対幾何ベクトル判定)**:
+   - ブロック中心座標に対するプレイヤー目線位置の相対ベクトル $(dx = P_x - B_x, dy = P_y - B_y, dz = P_z - B_z)$ を計算。
+   - 各軸の絶対値のうち最大となる成分を採用：
+     - $|dy| \ge |dx|$ かつ $|dy| \ge |dz|$: $dy > 0$ なら `UP`（床）、$dy < 0$ なら `DOWN`（天井）
+     - $|dx| \ge |dz|$: $dx > 0$ なら `EAST`（西向きに掘っている）、$dx < 0$ なら `WEST`
+     - それ以外: $dz > 0$ なら `SOUTH`、$dz < 0$ なら `NORTH`
+   - この幾何学的フォールバックにより、視線角度によらず常に最も自然な破壊面が選択されます。
 
 ---
 
@@ -83,6 +123,9 @@
 - `/eeb book <enchant> [level]`: 指定レベルのカスタムエンチャント本を取得 (管理者用)
 - `/eeb give <player> <enchant> [level]`: プレイヤーに本を付与 (管理者用)
 - `/eeb enchant <enchant> [level]`: メインハンド装備に直接付与 (管理者用)
+- `/eeb testkit [category]`: テスト用フル装備・ツール・エンチャント本を一括付与 (管理者用)
+  - 引数: `all`, `mining`, `farming`, `forestry`, `combat`, `ranged`, `armor`, `books`
+- `/eeb datapack [status|reload]`: データパックの認識・有効化状態の確認と即時同期 (管理者用)
 - `/eeb reload`: 全設定ファイルとデータパックを再読み込み (管理者用)
 
 ### 権限 (Permissions)
@@ -90,3 +133,69 @@
 - `enhancedenchantbook.gui`: カタログGUI利用権限 (デフォルト: true)
 - `enhancedenchantbook.extract`: エンチャント抽出機能利用権限 (デフォルト: true)
 - `enhancedenchantbook.admin`: 管理者コマンド利用権限 (デフォルト: op)
+
+---
+
+## 5. データパック自動出力と即時有効化機構 (Datapack Manager)
+
+### 5.1 データパック初回認識・自動有効化フロー
+Minecraft 1.21 では、サーバー起動時のデータパックスキャン完了後にプラグインが読み込まれるため、初生成されたデータパックフォルダが `Disabled` 状態のままとなり、初回起動時にカスタムエンチャントが適用されないという問題がありました。
+
+本プラグインでは、Paper 26.1+ の `DatapackManager` API を活用してこの問題を根本解決しています。
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Server as Minecraft Server (Paper)
+    participant Plugin as EnhancedEnchantBook
+    participant DP as DatapackExporter
+    participant DPM as Paper DatapackManager
+
+    Server->>Plugin: onEnable()
+    Plugin->>DP: exportAll() (JSONファイル生成)
+    Plugin->>DP: syncAndEnableDatapack()
+    DP->>DPM: refreshPacks() (新規フォルダ検知)
+    DP->>DPM: pack.setEnabled(true) (有効化)
+    alt 初回生成または更新時
+        Plugin->>Server: Bukkit.reloadData() (非同期スケジュール)
+        Server-->>Plugin: データパック・タグ・ファンクション即時再同期完了
+    end
+```
+
+### 5.2 自動エクスポートされるアセット
+ワールドフォルダ配下の `datapacks/EnhancedEnchantBook/` に以下が自動出力されます：
+- `pack.mcmeta`: `pack_format: 101` (`supported_formats: [101, 1]`)
+- `data/enhancedenchantbook/enchantment/*.json`: 全24種類のカスタムエンチャント定義
+- `data/minecraft/tags/enchantment/in_enchanting_table.json`: エンチャント台出現タグ
+- `data/minecraft/tags/enchantment/on_traded_equipment.json`: 村人取引タグ
+- `data/minecraft/tags/enchantment/on_random_loot.json`: 構造物チェストタグ
+- `data/enhancedenchantbook/function/test_all.mcfunction`: ゲーム内一括テストファンクション
+
+---
+
+## 6. テスト・検証仕様
+
+### 6.1 IDE / 自動テスト (JUnit 5)
+IDE環境およびCI/CDでの高速・安定したテスト実行を保証するため、Paper のネイティブアイテム初期化に依存しない設計を採用しています。
+- **`canEnchantMaterial(Material)` の導入**:
+  - 全ての `CustomEnchant` 実装において、`ItemStack` を介さず `Material` 単体で適用可否を判定可能。
+- **テストスイート (`src/test/java`)**:
+  - `WideMiningFaceTest`: 床（UP/DOWN）、東西壁（EAST/WEST）、南北壁（NORTH/SOUTH）の採掘面判定と3x3ブロック座標生成ロジックの完全検証（6テスト）。
+  - `CustomEnchantRegistryTest`: 全24種類のエンチャント登録、ID一意性、初期化状態の検証（5テスト）。
+  - `ItemApplicabilityTest`: ツルハシ、シャベル、斧、クワ、剣、弓、クロスボウ、防具（頭・胴・脚・足）への適用ルールの検証（12テスト）。
+  - `DatapackIntegrityTest`: `pack.mcmeta` および `test_all.mcfunction` の生成・書式整合性検証（2テスト）。
+  - `RomanNumeralsTest`: ローマ数字変換ロジックの検証（2テスト）。
+- **実行コマンド**:
+  ```powershell
+  ./mvnw.cmd test
+  ```
+
+### 6.2 ゲーム内テスト環境
+1. **テストキットコマンド**:
+   - `/eeb testkit all`: 全カスタムエンチャントが付与されたダイヤツール・防具・弓・クロスボウおよび全エンチャント本を一括入手。
+   - `/eeb testkit mining`: 採掘範囲・自動精錬・精神感応・叡智が付与されたダイヤツルハシ・シャベルを入手。
+2. **バッチテストファンクション**:
+   ```mcfunction
+   /function enhancedenchantbook:test_all
+   ```
+   実行することで、プレイヤーのインベントリに全カテゴリのテスト用アイテムが即座にセットアップされます。

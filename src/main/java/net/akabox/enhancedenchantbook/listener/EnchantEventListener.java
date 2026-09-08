@@ -23,6 +23,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockDamageEvent;
 import org.bukkit.event.block.BlockDropItemEvent;
 import org.bukkit.event.entity.*;
 import org.bukkit.event.player.PlayerInteractEvent;
@@ -36,6 +37,8 @@ import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.potion.PotionType;
 import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.util.BoundingBox;
+import org.bukkit.util.RayTraceResult;
 import org.bukkit.util.Vector;
 
 import java.util.*;
@@ -52,6 +55,9 @@ public class EnchantEventListener implements Listener {
     private final Map<UUID, Double> activeHarpoonArrows = new ConcurrentHashMap<>();
     private final Set<UUID> activeFrozenArrows = Collections.newSetFromMap(new ConcurrentHashMap<>());
     private final Map<UUID, Long> autoShotCooldowns = new ConcurrentHashMap<>();
+
+    public record MineClickRecord(Location loc, BlockFace face, long timestamp) {}
+    private final Map<UUID, MineClickRecord> lastMineClicks = new ConcurrentHashMap<>();
 
     private static final NamespacedKey AGILITY_KEY = new NamespacedKey("enhancedenchantbook", "agility_speed");
     private static final NamespacedKey ANTIGRAVITY_KEY = new NamespacedKey("enhancedenchantbook", "antigravity_gravity");
@@ -485,6 +491,30 @@ public class EnchantEventListener implements Listener {
     @EventHandler
     public void onPlayerQuit(PlayerQuitEvent event) {
         removePlayerModifiers(event.getPlayer());
+        lastMineClicks.remove(event.getPlayer().getUniqueId());
+        processingPlayers.remove(event.getPlayer().getUniqueId());
+    }
+
+    /**
+     * 採掘開始時のクリック面追跡 (左クリック)
+     */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onPlayerMineClick(PlayerInteractEvent event) {
+        if (event.getAction() == Action.LEFT_CLICK_BLOCK && event.getClickedBlock() != null && event.getBlockFace() != null) {
+            lastMineClicks.put(event.getPlayer().getUniqueId(),
+                    new MineClickRecord(event.getClickedBlock().getLocation(), event.getBlockFace(), System.currentTimeMillis()));
+        }
+    }
+
+    /**
+     * ブロックダメージ時のクリック面追跡
+     */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onBlockDamageForMining(BlockDamageEvent event) {
+        if (event.getBlock() != null && event.getBlockFace() != null) {
+            lastMineClicks.put(event.getPlayer().getUniqueId(),
+                    new MineClickRecord(event.getBlock().getLocation(), event.getBlockFace(), System.currentTimeMillis()));
+        }
     }
 
     @EventHandler
@@ -641,21 +671,70 @@ public class EnchantEventListener implements Listener {
     // =========================================================================
     // ヘルパー: 採掘・伐採・草刈・収穫・耐久値消費
     // =========================================================================
-    private void handleWideMining(Player player, ItemStack tool, Block center, WideMiningEnchant enchant) {
-        boolean isPick = tool.getType().name().endsWith("_PICKAXE");
-        boolean isShovel = tool.getType().name().endsWith("_SHOVEL");
 
-        BlockFace face = player.getTargetBlockFace(5);
-        if (face == null) {
-            float pitch = player.getLocation().getPitch();
-            if (pitch > 45 || pitch < -45) {
-                face = pitch > 0 ? BlockFace.DOWN : BlockFace.UP;
-            } else {
-                face = player.getFacing().getOppositeFace();
+    /**
+     * 破壊ブロックの面を多段階で高精度に判定
+     * Tier 1: 直近のクリック面キャッシュ (3000ms以内、同一ブロック座標)
+     * Tier 2: 対象ブロックのBoundingBoxに対する直接レイトレース
+     * Tier 2.5: ワールド内レイトレース（視線がcenterに当たっている場合）
+     * Tier 3: プレイヤー視点からブロック中心への幾何学的相対ベクトルの支配主軸
+     */
+    public static BlockFace resolveMiningFace(Player player, Block center, Map<UUID, MineClickRecord> clickRecords) {
+        if (clickRecords != null && player != null) {
+            MineClickRecord record = clickRecords.get(player.getUniqueId());
+            if (record != null && record.face() != null && record.loc() != null &&
+                    record.loc().equals(center.getLocation()) &&
+                    (System.currentTimeMillis() - record.timestamp()) < 3000L) {
+                return record.face();
             }
         }
 
-        List<Block> blocksToMine = new ArrayList<>();
+        Location eyeLoc = player.getEyeLocation();
+        Vector eyeVec = eyeLoc.toVector();
+        Vector dir = eyeLoc.getDirection();
+
+        // Tier 2: 対象ブロックのBoundingBoxに対する直接レイトレース
+        try {
+            BoundingBox box = center.getBoundingBox();
+            RayTraceResult ray = box.rayTrace(eyeVec, dir, 6.5);
+            if (ray != null && ray.getHitBlockFace() != null) {
+                return ray.getHitBlockFace();
+            }
+        } catch (Exception ignored) {
+        }
+
+        // Tier 2.5: ワールド内レイトレース
+        try {
+            RayTraceResult worldRay = player.getWorld().rayTraceBlocks(eyeLoc, dir, 6.5, FluidCollisionMode.NEVER, true);
+            if (worldRay != null && worldRay.getHitBlock() != null &&
+                    worldRay.getHitBlock().getLocation().equals(center.getLocation()) &&
+                    worldRay.getHitBlockFace() != null) {
+                return worldRay.getHitBlockFace();
+            }
+        } catch (Exception ignored) {
+        }
+
+        // Tier 3: 幾何学的フォールバック (視点からブロック中心への相対ベクトルの最大支配軸)
+        Vector centerVec = center.getLocation().toVector().add(new Vector(0.5, 0.5, 0.5));
+        Vector diff = eyeVec.clone().subtract(centerVec);
+        double ax = Math.abs(diff.getX());
+        double ay = Math.abs(diff.getY());
+        double az = Math.abs(diff.getZ());
+
+        if (ay >= ax && ay >= az) {
+            return diff.getY() > 0 ? BlockFace.UP : BlockFace.DOWN;
+        } else if (ax >= az) {
+            return diff.getX() > 0 ? BlockFace.EAST : BlockFace.WEST;
+        } else {
+            return diff.getZ() > 0 ? BlockFace.SOUTH : BlockFace.NORTH;
+        }
+    }
+
+    /**
+     * 採掘面に応じた3x3破壊ブロックリストを算出
+     */
+    public static List<Block> resolveMiningBlocks(Block center, BlockFace face) {
+        List<Block> blocksToMine = new ArrayList<>(9);
         if (face == BlockFace.UP || face == BlockFace.DOWN) {
             // 水平平面 (X-Z面)
             for (int dx = -1; dx <= 1; dx++) {
@@ -671,13 +750,22 @@ public class EnchantEventListener implements Listener {
                 }
             }
         } else {
-            // 垂直平面 (X-Y面)
+            // 垂直平面 (X-Y面: NORTH, SOUTH, その他)
             for (int dx = -1; dx <= 1; dx++) {
                 for (int dy = -1; dy <= 1; dy++) {
                     blocksToMine.add(center.getRelative(dx, dy, 0));
                 }
             }
         }
+        return blocksToMine;
+    }
+
+    private void handleWideMining(Player player, ItemStack tool, Block center, WideMiningEnchant enchant) {
+        boolean isPick = tool.getType().name().endsWith("_PICKAXE");
+        boolean isShovel = tool.getType().name().endsWith("_SHOVEL");
+
+        BlockFace face = resolveMiningFace(player, center, lastMineClicks);
+        List<Block> blocksToMine = resolveMiningBlocks(center, face);
 
         processingPlayers.add(player.getUniqueId());
         try {
@@ -698,6 +786,7 @@ public class EnchantEventListener implements Listener {
             }
         } finally {
             processingPlayers.remove(player.getUniqueId());
+            lastMineClicks.remove(player.getUniqueId());
         }
     }
 

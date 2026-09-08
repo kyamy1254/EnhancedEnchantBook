@@ -57,9 +57,9 @@ public class SmeltingTouchEnchant extends CustomEnchant {
     }
 
     @Override
-    public boolean canEnchantItem(ItemStack item) {
-        if (item == null) return false;
-        String name = item.getType().name();
+    public boolean canEnchantMaterial(Material material) {
+        if (material == null) return false;
+        String name = material.name();
         return name.endsWith("_PICKAXE") || name.endsWith("_SHOVEL") || name.endsWith("_AXE");
     }
 

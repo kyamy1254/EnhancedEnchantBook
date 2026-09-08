@@ -38,7 +38,7 @@ public abstract class CustomEnchant {
                          String descriptionJa, String descriptionEn, int maxLevel, EnchantmentTier tier) {
         this.plugin = plugin;
         this.id = id;
-        this.key = new NamespacedKey(plugin, id);
+        this.key = (plugin != null) ? new NamespacedKey(plugin, id) : new NamespacedKey("enhancedenchantbook", id);
         this.nameJa = nameJa;
         this.nameEn = nameEn;
         this.descriptionJa = descriptionJa;
@@ -64,10 +64,16 @@ public abstract class CustomEnchant {
     }
 
     public int getMaxLevel() {
+        if (plugin == null || plugin.getConfigManager() == null || plugin.getConfigManager().getEnchantmentsConfig() == null) {
+            return maxLevel;
+        }
         return plugin.getConfigManager().getEnchantmentsConfig().getInt("enchantments." + id + ".max-level", maxLevel);
     }
 
     public EnchantmentTier getTier() {
+        if (plugin == null || plugin.getConfigManager() == null || plugin.getConfigManager().getEnchantmentsConfig() == null) {
+            return tier;
+        }
         String tierStr = plugin.getConfigManager().getEnchantmentsConfig().getString("enchantments." + id + ".tier", tier.name());
         try {
             return EnchantmentTier.valueOf(tierStr.toUpperCase());
@@ -77,6 +83,9 @@ public abstract class CustomEnchant {
     }
 
     public boolean isEnabled() {
+        if (plugin == null || plugin.getConfigManager() == null || plugin.getConfigManager().getEnchantmentsConfig() == null) {
+            return true;
+        }
         return plugin.getConfigManager().getEnchantmentsConfig().getBoolean("enchantments." + id + ".enabled", true);
     }
 
@@ -91,7 +100,15 @@ public abstract class CustomEnchant {
     /**
      * 指定アイテムにこのエンチャントが付与可能か判定
      */
-    public abstract boolean canEnchantItem(ItemStack item);
+    public boolean canEnchantItem(ItemStack item) {
+        if (item == null) return false;
+        return canEnchantMaterial(item.getType());
+    }
+
+    /**
+     * 指定マテリアルにこのエンチャントが付与可能か判定
+     */
+    public abstract boolean canEnchantMaterial(Material material);
 
     /**
      * 該当アイテムのエンチャントレベルを取得 (PDCまたはバニラデータパック)

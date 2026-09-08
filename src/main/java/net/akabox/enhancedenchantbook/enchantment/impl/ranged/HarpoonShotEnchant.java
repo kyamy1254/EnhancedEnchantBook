@@ -20,9 +20,7 @@ public class HarpoonShotEnchant extends CustomEnchant {
     }
 
     @Override
-    public boolean canEnchantItem(ItemStack item) {
-        if (item == null) return false;
-        Material mat = item.getType();
-        return mat == Material.BOW || mat == Material.CROSSBOW;
+    public boolean canEnchantMaterial(Material material) {
+        return material == Material.BOW || material == Material.CROSSBOW;
     }
 }

@@ -19,9 +19,8 @@ public class ShieldOfThornEnchant extends CustomEnchant {
     }
 
     @Override
-    public boolean canEnchantItem(ItemStack item) {
-        if (item == null) return false;
-        return item.getType() == Material.SHIELD;
+    public boolean canEnchantMaterial(Material material) {
+        return material == Material.SHIELD;
     }
 
     public double getDamageMultiplier(int level) {

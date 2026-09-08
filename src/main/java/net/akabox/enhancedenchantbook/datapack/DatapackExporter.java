@@ -18,6 +18,8 @@ import java.util.Properties;
 public class DatapackExporter {
 
     private final EnhancedEnchantBookPlugin plugin;
+    private File datapackDir;
+    private boolean newlyExported = false;
 
     public DatapackExporter(EnhancedEnchantBookPlugin plugin) {
         this.plugin = plugin;
@@ -40,10 +42,11 @@ public class DatapackExporter {
                 }
             }
         }
-        File datapackDir = new File(worldDir, "datapacks/" + folderName);
+        this.datapackDir = new File(worldDir, "datapacks/" + folderName);
 
         if (!datapackDir.exists()) {
             datapackDir.mkdirs();
+            newlyExported = true;
         }
 
         // 旧バージョンの rppacks ディレクトリが存在する場合は重複を防ぐため削除
@@ -108,6 +111,9 @@ public class DatapackExporter {
         }
         tableJson.append("  ]\n}");
         writeFileIfChanged(enchantTableTag, tableJson.toString());
+
+        // 5. テスト用 mcfunction の出力 (enhancedenchantbook:test_all)
+        exportTestFunction(datapackDir);
 
         plugin.getLogger().info("Datapack exported to " + datapackDir.getPath());
     }
@@ -251,9 +257,104 @@ public class DatapackExporter {
 
             try (FileWriter writer = new FileWriter(file, StandardCharsets.UTF_8)) {
                 writer.write(content);
+                newlyExported = true;
             }
         } catch (IOException e) {
             plugin.getLogger().warning("Failed to write datapack file: " + file.getPath() + " (" + e.getMessage() + ")");
         }
+    }
+
+    /**
+     * 全エンチャント検証用の Minecraft ファンクション (.mcfunction) を出力
+     */
+    private void exportTestFunction(File datapackDir) {
+        File funcFile = new File(datapackDir, "data/enhancedenchantbook/function/test_all.mcfunction");
+        StringBuilder sb = new StringBuilder();
+        sb.append("# ==============================================================================\n");
+        sb.append("# EnhancedEnchantBook 全エンチャントテスト用ファンクション\n");
+        sb.append("# 実行方法: /function enhancedenchantbook:test_all\n");
+        sb.append("# ==============================================================================\n\n");
+        sb.append("tellraw @s {\"text\":\"[EnhancedEnchantBook] 全エンチャントテストキットを付与します...\",\"color\":\"aqua\"}\n\n");
+
+        // ツール・武器・防具
+        sb.append("give @s diamond_pickaxe[enchantments={levels:{\"enhancedenchantbook:wide_mining\":1,\"enhancedenchantbook:smelting_touch\":1,\"enhancedenchantbook:telepathy\":1,\"enhancedenchantbook:experience_boost\":3}}] 1\n");
+        sb.append("give @s diamond_shovel[enchantments={levels:{\"enhancedenchantbook:wide_mining\":1,\"enhancedenchantbook:smelting_touch\":1,\"enhancedenchantbook:telepathy\":1}}] 1\n");
+        sb.append("give @s diamond_axe[enchantments={levels:{\"enhancedenchantbook:lumberjack\":1,\"enhancedenchantbook:smelting_touch\":1,\"enhancedenchantbook:telepathy\":1}}] 1\n");
+        sb.append("give @s diamond_hoe[enchantments={levels:{\"enhancedenchantbook:wide_harvesting\":1,\"enhancedenchantbook:auto_plant\":1,\"enhancedenchantbook:wide_mowing\":1,\"enhancedenchantbook:wide_plowing\":1}}] 1\n");
+        sb.append("give @s netherite_sword[enchantments={levels:{\"enhancedenchantbook:bloodsucking\":3,\"enhancedenchantbook:telepathy\":1,\"enhancedenchantbook:experience_boost\":3}}] 1\n");
+        sb.append("give @s shield[enchantments={levels:{\"enhancedenchantbook:shield_of_thorn\":3}}] 1\n");
+        sb.append("give @s netherite_chestplate[enchantments={levels:{\"enhancedenchantbook:deflection\":3,\"enhancedenchantbook:anti_venom\":1,\"enhancedenchantbook:soulbound\":1}}] 1\n");
+        sb.append("give @s crossbow[enchantments={levels:{\"enhancedenchantbook:auto_shot\":2,\"enhancedenchantbook:burst\":3,\"enhancedenchantbook:bomb_shot\":1,\"enhancedenchantbook:poison_shot\":2,\"enhancedenchantbook:frozen_shot\":2,\"enhancedenchantbook:harpoon_shot\":1}}] 1\n");
+        sb.append("give @s bow[enchantments={levels:{\"enhancedenchantbook:burst\":3,\"enhancedenchantbook:bomb_shot\":1,\"enhancedenchantbook:poison_shot\":2,\"enhancedenchantbook:frozen_shot\":2,\"enhancedenchantbook:harpoon_shot\":1}}] 1\n");
+        sb.append("give @s netherite_helmet[enchantments={levels:{\"enhancedenchantbook:night_vision\":1}}] 1\n");
+        sb.append("give @s netherite_leggings[enchantments={levels:{\"enhancedenchantbook:leaping\":2}}] 1\n");
+        sb.append("give @s netherite_boots[enchantments={levels:{\"enhancedenchantbook:agility\":2,\"enhancedenchantbook:leaping\":2,\"enhancedenchantbook:antigravity\":1}}] 1\n");
+        sb.append("give @s arrow 64\n");
+        sb.append("give @s firework_rocket 64\n\n");
+
+        // 全24種のエンチャント本
+        sb.append("# 全24種カスタムエンチャント本\n");
+        for (CustomEnchant enchant : plugin.getRegistry().getAllEnchants()) {
+            sb.append("give @s enchanted_book[stored_enchantments={levels:{\"enhancedenchantbook:")
+                    .append(enchant.getId()).append("\":").append(enchant.getMaxLevel()).append("}}] 1\n");
+        }
+
+        sb.append("\ntellraw @s {\"text\":\"[EnhancedEnchantBook] テストキットの付与が完了しました！\",\"color\":\"green\"}\n");
+        writeFileIfChanged(funcFile, sb.toString());
+    }
+
+    /**
+     * Paper DatapackManager を用いてデータパックを自動認識・有効化
+     * @return サーバーデータのリロード (reloadData) が必要かどうか
+     */
+    public boolean syncAndEnableDatapack() {
+        if (!plugin.getConfigManager().getConfig().getBoolean("datapack.auto-export", true)) {
+            return false;
+        }
+
+        String packName = getDatapackPackName();
+        boolean needsReload = newlyExported;
+
+        try {
+            var datapackManager = plugin.getServer().getDatapackManager();
+            datapackManager.refreshPacks();
+
+            var pack = datapackManager.getPack(packName);
+            if (pack != null) {
+                if (!pack.isEnabled()) {
+                    pack.setEnabled(true);
+                    plugin.getLogger().info("[Datapack] データパック '" + packName + "' を自動的に有効化しました。");
+                    needsReload = true;
+                } else {
+                    plugin.getLogger().info("[Datapack] データパック '" + packName + "' は既に有効化されています。");
+                }
+            } else {
+                plugin.getLogger().warning("[Datapack] PackRepositoryに '" + packName + "' が見つかりませんでした。コンソールコマンドでの有効化を試みます。");
+                plugin.getServer().dispatchCommand(plugin.getServer().getConsoleSender(), "datapack enable \"" + packName + "\"");
+                needsReload = true;
+            }
+        } catch (Throwable t) {
+            plugin.getLogger().warning("[Datapack] DatapackManager APIの実行中に例外が発生しました: " + t.getMessage());
+            try {
+                plugin.getServer().dispatchCommand(plugin.getServer().getConsoleSender(), "datapack enable \"" + packName + "\"");
+                needsReload = true;
+            } catch (Throwable ignored) {
+            }
+        }
+
+        return needsReload;
+    }
+
+    public boolean isNewlyExported() {
+        return newlyExported;
+    }
+
+    public File getDatapackDir() {
+        return datapackDir;
+    }
+
+    public String getDatapackPackName() {
+        String folderName = plugin.getConfigManager().getConfig().getString("datapack.folder-name", "enhanced_enchantments");
+        return "file/" + folderName;
     }
 }

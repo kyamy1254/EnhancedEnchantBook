@@ -19,8 +19,7 @@ public class AutoShotEnchant extends CustomEnchant {
     }
 
     @Override
-    public boolean canEnchantItem(ItemStack item) {
-        if (item == null) return false;
-        return item.getType() == Material.CROSSBOW;
+    public boolean canEnchantMaterial(Material material) {
+        return material == Material.CROSSBOW;
     }
 }

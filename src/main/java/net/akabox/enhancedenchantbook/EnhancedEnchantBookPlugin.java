@@ -97,6 +97,22 @@ public class EnhancedEnchantBookPlugin extends JavaPlugin {
             }
         }, 20L, 20L);
 
+        // 7. データパックの自動同期および有効化 (初回起動時の適用漏れ防止)
+        if (this.datapackExporter != null) {
+            boolean needsReload = this.datapackExporter.syncAndEnableDatapack();
+            if (needsReload) {
+                getLogger().info("[Datapack] 初回導入またはデータパック更新を検知しました。サーバーデータパックを即時リロード (reloadData) します...");
+                getServer().getScheduler().runTask(this, () -> {
+                    try {
+                        getServer().reloadData();
+                        getLogger().info("[Datapack] サーバーデータパックの同期が完了しました。全エンチャントが即座に利用可能です。");
+                    } catch (Exception e) {
+                        getLogger().warning("[Datapack] reloadDataの実行中にエラーが発生しました: " + e.getMessage());
+                    }
+                });
+            }
+        }
+
         getLogger().info("=================================================");
         getLogger().info(" EnhancedEnchantBook v" + getPluginMeta().getVersion() + " has been ENABLED!");
         getLogger().info(" Registered " + registry.getAllEnchants().size() + " custom enchantments.");

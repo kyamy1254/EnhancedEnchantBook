@@ -3,6 +3,7 @@ package net.akabox.enhancedenchantbook.enchantment.impl.combat;
 import net.akabox.enhancedenchantbook.EnhancedEnchantBookPlugin;
 import net.akabox.enhancedenchantbook.enchantment.CustomEnchant;
 import net.akabox.enhancedenchantbook.enchantment.EnchantmentTier;
+import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 
 /**
@@ -18,7 +19,7 @@ public class SoulboundEnchant extends CustomEnchant {
     }
 
     @Override
-    public boolean canEnchantItem(ItemStack item) {
-        return item != null && !item.getType().isAir();
+    public boolean canEnchantMaterial(Material material) {
+        return material != null && !material.isAir();
     }
 }

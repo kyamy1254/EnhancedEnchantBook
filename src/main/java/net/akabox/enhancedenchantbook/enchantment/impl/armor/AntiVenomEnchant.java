@@ -3,6 +3,7 @@ package net.akabox.enhancedenchantbook.enchantment.impl.armor;
 import net.akabox.enhancedenchantbook.EnhancedEnchantBookPlugin;
 import net.akabox.enhancedenchantbook.enchantment.CustomEnchant;
 import net.akabox.enhancedenchantbook.enchantment.EnchantmentTier;
+import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 
 /**
@@ -18,8 +19,8 @@ public class AntiVenomEnchant extends CustomEnchant {
     }
 
     @Override
-    public boolean canEnchantItem(ItemStack item) {
-        if (item == null) return false;
-        return item.getType().name().endsWith("_CHESTPLATE");
+    public boolean canEnchantMaterial(Material material) {
+        if (material == null) return false;
+        return material.name().endsWith("_CHESTPLATE");
     }
 }

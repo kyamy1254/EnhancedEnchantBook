@@ -27,9 +27,9 @@ public class WideHarvestingEnchant extends CustomEnchant {
     }
 
     @Override
-    public boolean canEnchantItem(ItemStack item) {
-        if (item == null) return false;
-        return item.getType().name().endsWith("_HOE");
+    public boolean canEnchantMaterial(Material material) {
+        if (material == null) return false;
+        return material.name().endsWith("_HOE");
     }
 
     public boolean isCrop(Material mat) {

@@ -59,9 +59,9 @@ public class LumberjackEnchant extends CustomEnchant {
     }
 
     @Override
-    public boolean canEnchantItem(ItemStack item) {
-        if (item == null) return false;
-        return item.getType().name().endsWith("_AXE");
+    public boolean canEnchantMaterial(Material material) {
+        if (material == null) return false;
+        return material.name().endsWith("_AXE");
     }
 
     public boolean isLog(Material mat) {
