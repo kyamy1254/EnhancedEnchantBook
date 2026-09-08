@@ -164,7 +164,7 @@ sequenceDiagram
 
 ### 5.2 自動エクスポートされるアセット
 ワールドフォルダ配下の `datapacks/EnhancedEnchantBook/` に以下が自動出力されます：
-- `pack.mcmeta`: `pack_format: 101` (`supported_formats: [101, 1]`)
+- `pack.mcmeta`: `pack_format: 101` (`min_format: [48, 0]`, `max_format: [105, 0]`)
 - `data/enhancedenchantbook/enchantment/*.json`: 全24種類のカスタムエンチャント定義
 - `data/minecraft/tags/enchantment/in_enchanting_table.json`: エンチャント台出現タグ
 - `data/minecraft/tags/enchantment/on_traded_equipment.json`: 村人取引タグ
