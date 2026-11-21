@@ -159,7 +159,20 @@ public final class AimingController implements Listener {
         int elapsed=player.getTicksLived()-lock.start;
         int duration=lock.stageTicks;
         int stage=AimingMath.lockStage(elapsed,duration);
-        if(stage!=lock.stage) { lock.stage=stage;captureSound(player,stage); }
+        if(stage!=lock.stage) {
+            lock.stage=stage;
+            captureSound(player,stage);
+            if(lock.target instanceof Player targetPlayer && targetPlayer.isOnline()) {
+                if(stage==3) {
+                    targetPlayer.sendActionBar(Component.text("§c☠ "+player.getName()+" にロックオンされた！"));
+                    if(sounds()) targetPlayer.playSound(targetPlayer.getLocation(),Sound.BLOCK_NOTE_BLOCK_PLING,1.0f,2.0f);
+                } else if(stage>=1) {
+                    targetPlayer.sendActionBar(Component.text("§e⚠ "+player.getName()+" に狙われている！"));
+                }
+            }
+        } else if(stage==3 && ticks%20==0 && lock.target instanceof Player targetPlayer && targetPlayer.isOnline()) {
+            targetPlayer.sendActionBar(Component.text("§c☠ "+player.getName()+" にロックオンされた！"));
+        }
         boolean gauge=plugin.getConfigManager().getEnchantmentsConfig().getBoolean("enchantments.homing_shot.charge-gauge",true);
         String style=plugin.getConfigManager().getEnchantmentsConfig().getString("enchantments.homing_shot.charge-gauge-style","SUBTITLE");
         if(gauge && style.equals("SUBTITLE")) {
@@ -266,6 +279,9 @@ public final class AimingController implements Listener {
         if(old!=null) {
             glow.show(player,old.target,false);
             if(old.barVisible) player.hideBossBar(old.bar);
+            if(old.target instanceof Player targetPlayer && targetPlayer.isOnline()) {
+                targetPlayer.sendActionBar(Component.empty());
+            }
         }
     }
     @EventHandler public void onQuit(PlayerQuitEvent event) { clear(event.getPlayer()); }
