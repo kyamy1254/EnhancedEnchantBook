@@ -1,3 +1,4 @@
+balance-version: 1
 # ==============================================================================
 # EnhancedEnchantBook - ワールド統合設定 (loot.yml)
 # ==============================================================================
@@ -5,8 +6,8 @@
 # ダンジョン・構造物チェスト生成への本混入設定
 chests:
   enabled: true
-  chance: 0.25 # チェストにお宝としてカスタム/強化エンチャント本が含まれる確率
-  max-books-per-chest: 2
+  chance: 0.05
+  max-books-per-chest: 1
   tables:
     - "minecraft:chests/simple_dungeon"
     - "minecraft:chests/abandoned_mineshaft"
@@ -22,15 +23,38 @@ chests:
 # 釣り (Fishing) への本混入設定
 fishing:
   enabled: true
-  treasure-chance: 0.15 # お宝枠が引かれたときにカスタム/強化本になる確率
+  treasure-chance: 0.03
 
 # 村人 (Villager) 司書取引設定
 villagers:
+  ignore-discounts: true
+  price-per-level: 6
+  tier-base-price:
+    COMMON: 32
+    UNCOMMON: 40
+    RARE: 48
+    EPIC: 56
+    LEGENDARY: 64
+    MYTHIC: 64
+  tier-max-uses:
+    COMMON: 6
+    UNCOMMON: 4
+    RARE: 2
+    EPIC: 1
+    LEGENDARY: 1
+    MYTHIC: 1
   enabled: true
-  librarian-master-chance: 0.35 # 達人レベルでカスタム/強化本が出現する確率
+  librarian-master-chance: 0.05
 
 # モブ討伐ドロップ設定
 mob-drops:
   enabled: false
-  boss-drop-chance: 0.50 # ボス討伐時の確定/高確率ドロップ
-  monster-drop-chance: 0.015 # 通常モンスター討伐時の微小ドロップ確率 (1.5%)
+  boss-drop-chance: 0.15
+  monster-drop-chance: 0.002
+
+
+# Successful custom/overlevel-book rewards: high levels are geometric, not uniform.
+books:
+  overlevel-chance: 0.20
+  max-extra-levels: 1
+  level-up-chance: 0.25

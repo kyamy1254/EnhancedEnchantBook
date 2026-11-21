@@ -14,7 +14,7 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * 全24種カスタムエンチャントのメタデータ整合性・仕様適合テスト
+ * 全26種カスタムエンチャントのメタデータ整合性・仕様適合テスト
  */
 public class CustomEnchantRegistryTest {
 
@@ -44,6 +44,8 @@ public class CustomEnchantRegistryTest {
                 new PoisonShotEnchant(null),
                 new FrozenShotEnchant(null),
                 new HarpoonShotEnchant(null),
+                new TrajectoryViewEnchant(null),
+                new HomingShotEnchant(null),
                 // 防具・移動
                 new AgilityEnchant(null),
                 new LeapingEnchant(null),
@@ -54,10 +56,10 @@ public class CustomEnchantRegistryTest {
     }
 
     @Test
-    @DisplayName("エンチャント総数: 全24種類のカスタムエンチャントが存在すること")
+    @DisplayName("エンチャント総数: 全26種類のカスタムエンチャントが存在すること")
     public void testEnchantmentCount() {
         List<CustomEnchant> all = createAllEnchantments();
-        assertEquals(24, all.size(), "カスタムエンチャントの総数は仕様書通り24種類であること");
+        assertEquals(26, all.size(), "カスタムエンチャントの総数は仕様書通り26種類であること");
     }
 
     @Test

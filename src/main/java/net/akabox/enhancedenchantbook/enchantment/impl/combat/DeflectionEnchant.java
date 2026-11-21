@@ -13,7 +13,7 @@ public class DeflectionEnchant extends CustomEnchant {
 
     public DeflectionEnchant(EnhancedEnchantBookPlugin plugin) {
         super(plugin, "deflection", "偏向", "Deflection",
-                "チェストプレート装備時、飛来する矢や弾幕を確率(Lv1: 16%, Lv2: 32%, Lv3: 50%)で無効化し、強力なクリティカル矢で跳ね返します。",
+                "チェストプレート装備時、飛来する矢や弾幕を確率(Lv1: 10%, Lv2: 20%, Lv3: 30%)で無効化し、上限4/5/6HPの反撃矢を返します。標準1秒の再発動待ちがあります。",
                 "Grants a chance to completely deflect incoming projectiles and fire a critical counter-arrow back at the shooter.",
                 3, EnchantmentTier.EPIC);
     }
@@ -26,9 +26,9 @@ public class DeflectionEnchant extends CustomEnchant {
 
     public double getDeflectChance(int level) {
         return switch (level) {
-            case 1 -> plugin.getConfigManager().getEnchantmentsConfig().getDouble("enchantments.deflection.chance-lv1", 0.16);
-            case 2 -> plugin.getConfigManager().getEnchantmentsConfig().getDouble("enchantments.deflection.chance-lv2", 0.32);
-            default -> plugin.getConfigManager().getEnchantmentsConfig().getDouble("enchantments.deflection.chance-lv3", 0.50);
+            case 1 -> plugin.getConfigManager().getEnchantmentsConfig().getDouble("enchantments.deflection.chance-lv1", 0.10);
+            case 2 -> plugin.getConfigManager().getEnchantmentsConfig().getDouble("enchantments.deflection.chance-lv2", 0.20);
+            default -> plugin.getConfigManager().getEnchantmentsConfig().getDouble("enchantments.deflection.chance-lv3", 0.30);
         };
     }
 }

@@ -27,43 +27,47 @@ public class ConfigManager {
     }
 
     public void loadConfigs() {
-        // config.yml
-        plugin.saveDefaultConfig();
-        plugin.reloadConfig();
-        this.config = plugin.getConfig();
-
-        this.language = config.getString("language", "ja");
-
-        // enchantments.yml
-        this.enchantmentsConfig = loadYaml("enchantments.yml");
-
-        // vanilla_limits.yml
-        this.vanillaLimitsConfig = loadYaml("vanilla_limits.yml");
-
-        // loot.yml
-        this.lootConfig = loadYaml("loot.yml");
-
-        // messages
-        String msgFile = "messages_" + language.toLowerCase() + ".yml";
-        if (plugin.getResource(msgFile) == null) {
-            msgFile = "messages_ja.yml";
-        }
-        this.messagesConfig = loadYaml(msgFile);
+        java.util.List<ConfigFiles.Loaded> upgrades = new java.util.ArrayList<>();
+        // Commit a complete, validated snapshot. Failed reloads preserve the current settings.
+        FileConfiguration nextConfig = loadYaml("config.yml", upgrades);
+        FileConfiguration nextEnchants = loadYaml("enchantments.yml", upgrades);
+        FileConfiguration nextLimits = loadYaml("vanilla_limits.yml", upgrades);
+        FileConfiguration nextLoot = loadYaml("loot.yml", upgrades);
+        String nextLanguage = nextConfig.getString("language", "ja");
+        FileConfiguration japanese = loadYaml("messages_ja.yml", upgrades);
+        FileConfiguration english = loadYaml("messages_en.yml", upgrades);
+        FileConfiguration nextMessages = nextLanguage.equals("en") ? english : japanese;
+        // No files are changed until the complete snapshot has passed validation.
+        try {
+            for (var upgrade : upgrades) {
+                ConfigFiles.save(upgrade);
+                if(upgrade.changed()) plugin.getLogger().info("Updated missing settings: " + upgrade.path().getFileName());
+            }
+        } catch(java.io.IOException ex) { throw new IllegalArgumentException("Cannot update config files", ex); }
+        config = nextConfig;
+        enchantmentsConfig = nextEnchants;
+        vanillaLimitsConfig = nextLimits;
+        lootConfig = nextLoot;
+        messagesConfig = nextMessages;
+        language = nextLanguage;
     }
 
-    private FileConfiguration loadYaml(String fileName) {
+    private FileConfiguration loadYaml(String fileName, java.util.List<ConfigFiles.Loaded> upgrades) {
         File file = new File(plugin.getDataFolder(), fileName);
-        if (!file.exists()) {
-            plugin.saveResource(fileName, false);
+        try {
+            var loaded=ConfigFiles.read(plugin.getDataFolder().toPath(),fileName);
+            upgrades.add(loaded);
+            var yaml=loaded.yaml();
+            var defaults=yaml.getDefaults();
+            if (!fileName.startsWith("messages_")) for (String key : yaml.getKeys(true)) {
+                if (!(yaml.get(key) instanceof org.bukkit.configuration.ConfigurationSection)
+                        && !defaults.contains(key) && !key.startsWith("limits.") && !key.equals("display-color"))
+                    plugin.getLogger().warning(fileName + ": unknown setting " + key);
+            }
+            return yaml;
+        } catch (java.io.IOException ex) {
+            throw new IllegalArgumentException("Cannot load " + file, ex);
         }
-        FileConfiguration yaml = YamlConfiguration.loadConfiguration(file);
-
-        // デフォルト値の同期
-        InputStream defaultStream = plugin.getResource(fileName);
-        if (defaultStream != null) {
-            yaml.setDefaults(YamlConfiguration.loadConfiguration(new InputStreamReader(defaultStream, StandardCharsets.UTF_8)));
-        }
-        return yaml;
     }
 
     public void reload() {

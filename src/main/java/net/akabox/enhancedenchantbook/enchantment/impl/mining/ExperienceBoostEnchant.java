@@ -29,7 +29,7 @@ public class ExperienceBoostEnchant extends CustomEnchant {
 
     public double getMultiplier(int level) {
         double perLevel = plugin.getConfigManager().getEnchantmentsConfig()
-                .getDouble("enchantments.experience_boost.multiplier-per-level", 0.5);
+                .getDouble("enchantments.experience_boost.multiplier-per-level", 0.1);
         return 1.0 + (level * perLevel);
     }
 }

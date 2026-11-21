@@ -7,12 +7,12 @@ import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 
 /**
- * 精神感応 (telepathy): 採掘物や討伐ドロップを直接インベントリに回収
+ * 自動回収 (telepathy): 採掘物や討伐ドロップを直接インベントリに回収
  */
 public class TelepathyEnchant extends CustomEnchant {
 
     public TelepathyEnchant(EnhancedEnchantBookPlugin plugin) {
-        super(plugin, "telepathy", "精神感応", "Telepathy",
+        super(plugin, "telepathy", "自動回収", "Auto Collection",
                 "破壊したブロックのドロップアイテムや討伐ドロップを直接インベントリに回収します。",
                 "Directly deposits mined block drops and mob drops into your inventory.",
                 1, EnchantmentTier.RARE);

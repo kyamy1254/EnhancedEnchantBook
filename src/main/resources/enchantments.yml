@@ -1,7 +1,11 @@
+balance-version: 1
+# 設定更新の適用済み版。通常は変更不要です。
+settings-version: 4
+
 # ==============================================================================
 # EnhancedEnchantBook - カスタムエンチャント設定 (enchantments.yml)
 # ==============================================================================
-# 全25種類のカスタムエンチャントの有効化、最大レベル、パラメータ設定です。
+# 全26種類のカスタムエンチャントの有効化、最大レベル、パラメータ設定です。
 
 enchantments:
   # ----------------------------------------------------------------------------
@@ -24,7 +28,7 @@ enchantments:
 
   telepathy:
     enabled: true
-    name: "精神感応"
+    name: "自動回収"
     max-level: 1
     tier: RARE
     sound: true
@@ -34,7 +38,7 @@ enchantments:
     name: "叡智"
     max-level: 3
     tier: UNCOMMON
-    multiplier-per-level: 0.5 # 1レベルにつき+50%経験値
+    multiplier-per-level: 0.1
 
   # ----------------------------------------------------------------------------
   # 林業系 (Forestry)
@@ -45,6 +49,8 @@ enchantments:
     max-level: 1
     tier: RARE
     require-axe: true
+    # 自然の葉がない原木建築を一括破壊しない。巨大キノコは対応する傘で判定。
+    require-natural-tree: true
     max-logs: 250
     consume-durability: true
     particle-effect: true
@@ -89,6 +95,12 @@ enchantments:
   # 近接戦闘・防御系 (Combat & Defense)
   # ----------------------------------------------------------------------------
   bloodsucking:
+    max-heal-lv1: 2.0
+    max-heal-lv2: 3.0
+    max-heal-lv3: 4.0
+    pvp-max-heal-lv1: 2.0
+    pvp-max-heal-lv2: 3.0
+    pvp-max-heal-lv3: 4.0
     enabled: true
     name: "吸血"
     max-level: 3
@@ -96,22 +108,44 @@ enchantments:
     heal-ratio-per-level: 0.05 # Lv1: 5%, Lv2: 10%, Lv3: 15%
 
   shield_of_thorn:
+    pvp-reflect-cap: 4.0
+    pve-reflect-cap: 8.0
+    guard-half-angle: 80.0
+    parry-window-ticks: 8
+    parry-cooldown-ticks: 30
+    parry-incoming-cap-lv1: 8.0
+    parry-incoming-cap-lv2: 6.0
+    parry-incoming-cap-lv3: 4.0
+    parry-reflect-ratio-lv1: 0.75
+    parry-reflect-ratio-lv2: 1.0
+    parry-reflect-ratio-lv3: 1.25
+    parry-pvp-cap-lv1: 6.0
+    parry-pvp-cap-lv2: 8.0
+    parry-pvp-cap-lv3: 10.0
+    parry-pve-cap-lv1: 8.0
+    parry-pve-cap-lv2: 12.0
+    parry-pve-cap-lv3: 16.0
     enabled: true
     name: "棘の盾"
     max-level: 3
     tier: RARE
-    damage-multiplier-per-level: 0.5 # Lv1: 1.0x, Lv2: 1.5x, Lv3: 2.0x
-    base-damage-multiplier: 0.5
+    damage-multiplier-per-level: 0.25
+    base-damage-multiplier: 0.0
 
   deflection:
+    cooldown-ticks: 20
+    counter-damage-cap-lv1: 4.0
+    counter-damage-cap-lv2: 5.0
+    counter-damage-cap-lv3: 6.0
     enabled: true
     name: "偏向"
     max-level: 3
     tier: EPIC
-    chance-lv1: 0.16
-    chance-lv2: 0.32
-    chance-lv3: 0.50
+    chance-lv1: 0.1
+    chance-lv2: 0.2
+    chance-lv3: 0.3
     counter-arrow-speed: 3.0
+    counter-arrow-lifetime-ticks: 200 # 10 seconds, including arrows embedded in blocks
 
   soulbound:
     enabled: true
@@ -126,11 +160,17 @@ enchantments:
   auto_shot:
     enabled: true
     name: "自動装填"
-    max-level: 1
+    max-level: 3
     tier: UNCOMMON
-    cooldown-ms: 500
+    # 基準時間。Lv1=1倍、Lv2=0.75倍、Lv3=0.5倍。標準400/300/200ms。
+    cooldown-ms: 400
 
   burst:
+    minimum-volley-interval-ticks: 10 # 追加連射の開始間隔。元の発射・自動装填は止めません。
+    pve-damage-multiplier: 0.35
+    pvp-damage-multiplier: 0.3
+    extra-ammo-per-volley: 1
+    extra-durability-per-volley: 1
     enabled: true
     name: "バースト"
     max-level: 3
@@ -173,11 +213,13 @@ enchantments:
     name: "俊足"
     max-level: 2
     tier: UNCOMMON
-    speed-bonus-lv1: 0.04
-    speed-bonus-lv2: 0.08
+    speed-bonus-lv1: 0.01
+    speed-bonus-lv2: 0.02
 
   leaping:
     enabled: true
+    height-multiplier-lv1: 1.5
+    height-multiplier-lv2: 2.0
     name: "跳躍"
     max-level: 2
     tier: UNCOMMON
@@ -194,8 +236,8 @@ enchantments:
     name: "毒耐性"
     max-level: 1
     tier: RARE
-    debuff-reduction: 0.80 # デバフ持続80%短縮
-    magic-damage-reduction: 0.75 # 魔法ダメ75%軽減
+    debuff-reduction: 0.6
+    magic-damage-reduction: 0.5
     heal-penalty: 0.10 # 回復ポーション効果10%減少
     regen-duration-penalty: 0.25 # 再生時間25%短縮
 
@@ -204,3 +246,43 @@ enchantments:
     name: "暗視"
     max-level: 1
     tier: UNCOMMON
+
+
+  trajectory_view:
+    enabled: true
+    name: "弾道予測"
+    max-level: 1
+    tier: "RARE"
+    preview-ticks: 5
+    preview-steps: 24
+    preview-range: 32
+    preview-min-distance: 4.0
+    preview-particle: HAPPY_VILLAGER # 骨粉成長。END_ROD / ELECTRIC_SPARK も可
+    preview-point-spacing: 0.75 # 線の点間隔、0.25〜4ブロック
+    preview-max-points: 64 # 1回の予測線の上限、1〜128点
+    impact-radius: 0.28 # 着弾の輪の半径、0.05〜2ブロック
+
+  homing_shot:
+    enabled: true
+    name: "ホーミング弾"
+    max-level: 3
+    tier: "EPIC"
+    lock-range: 64 # 捕捉・捕捉維持の距離（ブロック）
+    lock-cone-degrees: 12
+    lock-retain-cone-degrees: 27
+    lock-stage-ticks: 10
+    dragon-target-part: HEAD # HEAD（頭）/ BODY（胴体）の実当たり判定へ誘導
+    tracking-range: 64 # 矢から追尾先の部位までの距離。総飛距離ではない
+    tracking-lifetime-ticks: 100 # 20tick = 1秒
+    turn-degrees-per-tick-lv1: 3.0
+    turn-degrees-per-tick-lv2: 6.0
+    turn-degrees-per-tick-lv3: 9.0
+    damage-multiplier: 0.75
+    sound: true
+    charge-gauge: true
+    charge-gauge-style: SUBTITLE # SUBTITLE（三灯）/ BOSS_BAR（従来のバー）
+    charge-gauge-symbol: "_" # 1〜4文字、3つ並べる記号
+    charge-gauge-inactive-color: DARK_GRAY
+    charge-gauge-active-color: RED
+    charge-gauge-complete-color: GREEN # 色名または "#RRGGBB"
+    charge-gauge-display-ticks: 6 # サブタイトルの残存時間、4〜100tick

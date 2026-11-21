@@ -58,6 +58,8 @@ public class EnchantmentRegistry {
         register(new PoisonShotEnchant(plugin));
         register(new FrozenShotEnchant(plugin));
         register(new HarpoonShotEnchant(plugin));
+        register(new TrajectoryViewEnchant(plugin));
+        register(new HomingShotEnchant(plugin));
 
         // 防具・機動力系 (Armor & Mobility)
         register(new AgilityEnchant(plugin));
@@ -66,21 +68,21 @@ public class EnchantmentRegistry {
         register(new AntiVenomEnchant(plugin));
         register(new NightVisionEnchant(plugin));
 
-        plugin.getLogger().info("Registered " + enchantsById.size() + " custom enchantments.");
+        if (plugin != null) {
+            plugin.getLogger().info("Registered " + enchantsById.size() + " custom enchantments.");
+        }
     }
 
     private void register(CustomEnchant enchant) {
         enchantsById.put(enchant.getId().toLowerCase(), enchant);
         enchantsByKey.put(enchant.getKey(), enchant);
-        enchantsByKey.put(new NamespacedKey("rppacks", enchant.getId()), enchant);
     }
 
     public CustomEnchant getEnchant(String idOrKey) {
         if (idOrKey == null) return null;
         String clean = idOrKey.trim().toLowerCase();
         if (clean.contains(":")) {
-            String[] split = clean.split(":", 2);
-            clean = split[1];
+            return getEnchant(NamespacedKey.fromString(clean));
         }
         return enchantsById.get(clean);
     }

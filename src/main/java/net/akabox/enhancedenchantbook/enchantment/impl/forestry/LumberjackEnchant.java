@@ -18,14 +18,14 @@ public class LumberjackEnchant extends CustomEnchant {
     public static final Set<Material> LOG_MATERIALS = Set.of(
             Material.OAK_LOG, Material.SPRUCE_LOG, Material.BIRCH_LOG,
             Material.JUNGLE_LOG, Material.ACACIA_LOG, Material.DARK_OAK_LOG,
-            Material.MANGROVE_LOG, Material.CHERRY_LOG,
+            Material.MANGROVE_LOG, Material.CHERRY_LOG, Material.PALE_OAK_LOG,
             Material.CRIMSON_STEM, Material.WARPED_STEM
     );
 
     public static final Set<Material> STRIPPED_LOG_MATERIALS = Set.of(
             Material.STRIPPED_OAK_LOG, Material.STRIPPED_SPRUCE_LOG, Material.STRIPPED_BIRCH_LOG,
             Material.STRIPPED_JUNGLE_LOG, Material.STRIPPED_ACACIA_LOG, Material.STRIPPED_DARK_OAK_LOG,
-            Material.STRIPPED_MANGROVE_LOG, Material.STRIPPED_CHERRY_LOG,
+            Material.STRIPPED_MANGROVE_LOG, Material.STRIPPED_CHERRY_LOG, Material.STRIPPED_PALE_OAK_LOG,
             Material.STRIPPED_CRIMSON_STEM, Material.STRIPPED_WARPED_STEM
     );
 
@@ -47,14 +47,15 @@ public class LumberjackEnchant extends CustomEnchant {
         STRIP_TO_LOG.put(Material.STRIPPED_DARK_OAK_LOG, Material.DARK_OAK_LOG);
         STRIP_TO_LOG.put(Material.STRIPPED_MANGROVE_LOG, Material.MANGROVE_LOG);
         STRIP_TO_LOG.put(Material.STRIPPED_CHERRY_LOG, Material.CHERRY_LOG);
+        STRIP_TO_LOG.put(Material.STRIPPED_PALE_OAK_LOG,Material.PALE_OAK_LOG);
         STRIP_TO_LOG.put(Material.STRIPPED_CRIMSON_STEM, Material.CRIMSON_STEM);
         STRIP_TO_LOG.put(Material.STRIPPED_WARPED_STEM, Material.WARPED_STEM);
     }
 
     public LumberjackEnchant(EnhancedEnchantBookPlugin plugin) {
         super(plugin, "lumberjack", "一括伐採", "Lumberjack",
-                "斧で原木を破壊した際に、連なる木全体葉ブロックを含めて一括で伐採します。",
-                "Fells an entire connected tree including leaves simultaneously when breaking a log with an axe.",
+                "斧で自然木の原木を壊すと、同種の接続原木を一括伐採します。移動・持ち替えで停止し、葉は自然に落ちます。",
+                "Fells connected trunks of natural trees; movement or tool changes stop felling. Leaves decay naturally.",
                 1, EnchantmentTier.RARE);
     }
 
@@ -65,10 +66,12 @@ public class LumberjackEnchant extends CustomEnchant {
     }
 
     public boolean isLog(Material mat) {
-        return LOG_MATERIALS.contains(mat) || STRIPPED_LOG_MATERIALS.contains(mat);
+        return LOG_MATERIALS.contains(mat) || STRIPPED_LOG_MATERIALS.contains(mat)
+                || mat==Material.MANGROVE_ROOTS || mat==Material.MUDDY_MANGROVE_ROOTS;
     }
 
     public Material getBaseLog(Material mat) {
+        if(mat==Material.MANGROVE_ROOTS || mat==Material.MUDDY_MANGROVE_ROOTS) return Material.MANGROVE_LOG;
         if (LOG_MATERIALS.contains(mat)) return mat;
         if (STRIPPED_LOG_MATERIALS.contains(mat)) return STRIP_TO_LOG.getOrDefault(mat, mat);
         return null;

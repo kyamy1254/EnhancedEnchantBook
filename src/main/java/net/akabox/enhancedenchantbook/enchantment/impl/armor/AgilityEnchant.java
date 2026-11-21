@@ -13,7 +13,7 @@ public class AgilityEnchant extends CustomEnchant {
 
     public AgilityEnchant(EnhancedEnchantBookPlugin plugin) {
         super(plugin, "agility", "俊足", "Agility",
-                "ブーツ装備時、プレイヤーの基本移動速度を常時向上(Lv1: +20%, Lv2: +40%)させます。",
+                "ブーツ装備時、移動速度を強化します。標準設定・基礎速度ではLv1で+10%、Lv2で+20%です。",
                 "Increases player movement speed continuously while wearing enchanted boots.",
                 2, EnchantmentTier.UNCOMMON);
     }
@@ -26,7 +26,7 @@ public class AgilityEnchant extends CustomEnchant {
 
     public double getSpeedBonus(int level) {
         return level == 1 ?
-                plugin.getConfigManager().getEnchantmentsConfig().getDouble("enchantments.agility.speed-bonus-lv1", 0.04) :
-                plugin.getConfigManager().getEnchantmentsConfig().getDouble("enchantments.agility.speed-bonus-lv2", 0.08);
+                plugin.getConfigManager().getEnchantmentsConfig().getDouble("enchantments.agility.speed-bonus-lv1", 0.01) :
+                plugin.getConfigManager().getEnchantmentsConfig().getDouble("enchantments.agility.speed-bonus-lv2", 0.02);
     }
 }

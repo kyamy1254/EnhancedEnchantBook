@@ -18,7 +18,6 @@ import org.bukkit.inventory.ItemStack;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * エンチャント台拡張リスナー
@@ -30,7 +29,11 @@ import java.util.concurrent.ThreadLocalRandom;
 public class EnchantingTableListener implements Listener {
 
     private final EnhancedEnchantBookPlugin plugin;
-    private final Map<UUID, EnchantmentOffer[]> activeOffers = new ConcurrentHashMap<>();
+    private record OfferSession(ItemStack item, org.bukkit.Location table,
+                                org.bukkit.inventory.view.EnchantmentView view, int seed, EnchantmentOffer[] offers,TableOdds odds,
+                                org.bukkit.configuration.file.FileConfiguration enchantments,
+                                org.bukkit.configuration.file.FileConfiguration limits) {}
+    private final Map<UUID, OfferSession> activeOffers = new ConcurrentHashMap<>();
 
     public EnchantingTableListener(EnhancedEnchantBookPlugin plugin) {
         this.plugin = plugin;
@@ -49,17 +52,9 @@ public class EnchantingTableListener implements Listener {
         int maxCost = plugin.getConfigManager().getConfig().getInt("enchanting_table.max-level-cost", 60);
 
         // 3スロットのコスト計算 (本棚30個で最大60レベル)
-        int base = ThreadLocalRandom.current().nextInt(1, 9) + (bookshelves / 2) + ThreadLocalRandom.current().nextInt(0, Math.max(1, bookshelves + 1));
-        int cost0 = Math.max(1, base / 3);
-        int cost1 = (base * 2) / 3 + 1;
-        int cost2 = Math.min(maxCost, Math.max(base, bookshelves * 2));
-
-        int[] costs = event.getExpLevelCostsOffered();
-        if (costs != null && costs.length >= 3) {
-            costs[0] = Math.max(1, cost0);
-            costs[1] = Math.max(costs[0] + 1, cost1);
-            costs[2] = Math.max(costs[1] + 1, cost2);
-        }
+        int seed = event.getView().getEnchantmentSeed();
+        TableOdds odds=TableOdds.from(plugin.getConfigManager().getConfig());
+        int[] costs = offerCosts(seed, bookshelves, maxCost);
 
         EnchantmentOffer[] offers = event.getOffers();
         EnchantmentOffer[] savedOffers = new EnchantmentOffer[3];
@@ -71,27 +66,14 @@ public class EnchantingTableListener implements Listener {
 
                     Enchantment ench = offers[i].getEnchantment();
                     if (ench != null) {
-                        String key = ench.getKey().getKey().toLowerCase();
-
-                        // 1. カスタムエンチャントの適合性チェック (不適合ならアイテムに合った有効なエンチャントに置換)
-                        CustomEnchant ce = plugin.getRegistry().getEnchant(key);
-                        if (ce != null && item.getType() != Material.BOOK && !ce.canEnchantItem(item)) {
-                            Enchantment fallback = getFallbackEnchant(item);
-                            offers[i].setEnchantment(fallback);
-                            offers[i].setEnchantmentLevel(Math.min(fallback.getMaxLevel(), Math.max(1, costs[i] / 15)));
-                            ench = fallback;
-                            key = ench.getKey().getKey().toLowerCase();
+                        CustomEnchant custom=plugin.getRegistry().getEnchant(ench.getKey());
+                        int level=levelFor(ench,offers[i].getEnchantmentLevel(),costs[i],seed,i,odds);
+                        if(custom!=null && (!custom.isEnabled() || item.getType()!=Material.BOOK && !custom.canEnchantItem(item)
+                                || !customAllowed(seed,i,custom,level,odds))) {
+                            ench=getFallbackEnchant(item);offers[i].setEnchantment(ench);
+                            level=levelFor(ench,Math.min(ench.getMaxLevel(),Math.max(1,costs[i]/15)),costs[i],seed,i,odds);
                         }
-
-                        // 2. バニラ上限解放エンチャントのレベル調整 (コスト30以上で最大Lv10/X表示)
-                        if (costs[i] >= 30) {
-                            int maxLimit = plugin.getConfigManager().getVanillaLimitsConfig().getInt("limits." + key, ench.getMaxLevel());
-                            if (maxLimit > ench.getMaxLevel()) {
-                                int extra = (int) Math.round(((double) (costs[i] - 30) / 30.0) * (maxLimit - ench.getMaxLevel()));
-                                int newLvl = Math.min(maxLimit, ench.getMaxLevel() + extra);
-                                offers[i].setEnchantmentLevel(Math.max(offers[i].getEnchantmentLevel(), newLvl));
-                            }
-                        }
+                        offers[i].setEnchantmentLevel(level);
                     }
 
                     // プレイヤーに見せているオファーを完全に記憶
@@ -100,7 +82,8 @@ public class EnchantingTableListener implements Listener {
             }
         }
 
-        activeOffers.put(event.getEnchanter().getUniqueId(), savedOffers);
+        activeOffers.put(event.getEnchanter().getUniqueId(),
+                new OfferSession(item.clone(), table.getLocation(), event.getView(), seed, savedOffers,odds,plugin.getConfigManager().getEnchantmentsConfig(),plugin.getConfigManager().getVanillaLimitsConfig()));
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -114,54 +97,87 @@ public class EnchantingTableListener implements Listener {
         ItemStack item = event.getItem();
         Map<Enchantment, Integer> enchantsToAdd = event.getEnchantsToAdd();
 
-        // 1. 提示されていた予測オファーを確定で付与リストへ登録
-        EnchantmentOffer[] saved = activeOffers.remove(event.getEnchanter().getUniqueId());
-        if (saved != null && button >= 0 && button < saved.length && saved[button] != null) {
-            EnchantmentOffer promised = saved[button];
-            if (promised.getEnchantment() != null && promised.getEnchantmentLevel() > 0) {
-                enchantsToAdd.put(promised.getEnchantment(), promised.getEnchantmentLevel());
-
-                // カスタムエンチャントの場合はPDCデータも即時同期
-                String key = promised.getEnchantment().getKey().getKey().toLowerCase();
-                CustomEnchant ce = plugin.getRegistry().getEnchant(key);
-                if (ce != null && (item.getType() == Material.BOOK || ce.canEnchantItem(item))) {
-                    ce.applyToItem(item, promised.getEnchantmentLevel());
-                }
-            }
+        OfferSession session = activeOffers.remove(event.getEnchanter().getUniqueId());
+        TableOdds odds=TableOdds.from(plugin.getConfigManager().getConfig());
+        EnchantmentOffer promised = session != null && session.odds().equals(odds)
+                && session.enchantments()==plugin.getConfigManager().getEnchantmentsConfig()
+                && session.limits()==plugin.getConfigManager().getVanillaLimitsConfig() && session.item().isSimilar(item)
+                && session.view() == event.getView() && session.seed() == session.view().getEnchantmentSeed()
+                && session.table().equals(event.getEnchantBlock().getLocation()) && button >= 0 && button < 3
+                ? session.offers()[button] : null;
+        if (promised == null || promised.getCost() != cost) {
+            event.setCancelled(true); // The preview changed; never charge XP for a different result.
+            return;
         }
-
-        // 2. 不適合なカスタムエンチャントを enchantsToAdd から安全に除外
-        Iterator<Map.Entry<Enchantment, Integer>> iterator = enchantsToAdd.entrySet().iterator();
-        while (iterator.hasNext()) {
-            Map.Entry<Enchantment, Integer> entry = iterator.next();
-            String key = entry.getKey().getKey().getKey().toLowerCase();
-            CustomEnchant ce = plugin.getRegistry().getEnchant(key);
-            if (ce != null && item.getType() != Material.BOOK && !ce.canEnchantItem(item)) {
-                iterator.remove();
-            }
+        CustomEnchant previewCustom = plugin.getRegistry().getEnchant(promised.getEnchantment().getKey());
+        if (previewCustom != null && (!previewCustom.isEnabled()
+                || item.getType() != Material.BOOK && !previewCustom.canEnchantItem(item)
+                || !customAllowed(session.seed(),button,previewCustom,promised.getEnchantmentLevel(),odds))) {
+            event.setCancelled(true);
+            return;
         }
-
-        // 3. バニラ限界突破エンチャントの格上げ (コスト30〜60で最大Lv10/Xまで強化)
-        if (cost >= 25 && plugin.getConfigManager().getConfig().getBoolean("enchanting_table.allow-overlevel", true)) {
-            Map<Enchantment, Integer> upgraded = new HashMap<>();
-            for (Map.Entry<Enchantment, Integer> entry : enchantsToAdd.entrySet()) {
-                Enchantment ench = entry.getKey();
-                int currentLvl = entry.getValue();
-                String key = ench.getKey().getKey().toLowerCase();
-                int maxLimit = plugin.getConfigManager().getVanillaLimitsConfig().getInt("limits." + key, ench.getMaxLevel());
-
-                if (maxLimit > ench.getMaxLevel() && currentLvl >= ench.getMaxLevel()) {
-                    double ratio = Math.min(1.0, (double) (cost - 25) / 35.0);
-                    int bonus = (int) Math.round(ratio * (maxLimit - ench.getMaxLevel()));
-                    int finalLvl = Math.min(maxLimit, ench.getMaxLevel() + bonus);
-                    upgraded.put(ench, Math.max(currentLvl, finalLvl));
-                } else {
-                    upgraded.put(ench, currentLvl);
-                }
-            }
-            enchantsToAdd.clear();
-            enchantsToAdd.putAll(upgraded);
+        enchantsToAdd.replaceAll((enchant, level) -> levelFor(enchant, level, cost,session.seed(),button,odds));
+        enchantsToAdd.entrySet().removeIf(entry -> {
+            CustomEnchant custom = plugin.getRegistry().getEnchant(entry.getKey().getKey());
+            return custom != null && (!custom.isEnabled() || item.getType() != Material.BOOK && !custom.canEnchantItem(item)
+                    || !customAllowed(session.seed(),button,custom,entry.getValue(),odds));
+        });
+        // Apply the preview last. The same formula is used for all other randomly chosen enchantments.
+        Enchantment visible = promised.getEnchantment();
+        enchantsToAdd.entrySet().removeIf(entry -> !entry.getKey().equals(visible)
+                && (visible.conflictsWith(entry.getKey()) || entry.getKey().conflictsWith(visible)));
+        enchantsToAdd.put(visible, promised.getEnchantmentLevel());
+        // Retain the preview and then only pairwise-compatible random additions.
+        var accepted = new java.util.LinkedHashMap<Enchantment, Integer>();
+        accepted.put(visible, promised.getEnchantmentLevel());
+        for (var entry : enchantsToAdd.entrySet()) {
+            if (accepted.keySet().stream().noneMatch(existing -> !existing.equals(entry.getKey())
+                    && (existing.conflictsWith(entry.getKey()) || entry.getKey().conflictsWith(existing))))
+                accepted.put(entry.getKey(), entry.getValue());
         }
+        enchantsToAdd.clear();
+        enchantsToAdd.putAll(accepted);
+    }
+    private boolean customAllowed(int seed,int button,CustomEnchant custom,int level,TableOdds odds) {
+        return odds.customAllowed(seed,button,custom.getKey().toString(),custom.getTier(),level);
+    }
+    private int levelFor(Enchantment enchant, int current, int cost,int seed,int button,TableOdds odds) {
+        CustomEnchant custom = plugin.getRegistry().getEnchant(enchant.getKey());
+        int limit = custom != null ? custom.getMaxLevel() : enchant.getMaxLevel();
+        if (custom == null && plugin.getConfigManager().getVanillaLimitsConfig().getBoolean("enabled", true))
+            limit = plugin.getConfigManager().getVanillaLimitsConfig().getInt("limits." + enchant.getKey().getKey(), limit);
+        if (custom == null && plugin.getConfigManager().getConfig().getBoolean("enchanting_table.allow-overlevel", true)
+                && cost >= 30 && limit > enchant.getMaxLevel()) {
+            int maxCost=plugin.getConfigManager().getConfig().getInt("enchanting_table.max-level-cost",60);
+            int extra=plugin.getConfigManager().getConfig().getInt("enchanting_table.max-extra-levels",1);
+            int candidate=scaleLevel(current,enchant.getMaxLevel(),net.akabox.enhancedenchantbook.loot.RewardBooks.naturalCeiling(enchant.getMaxLevel(),limit,extra),cost,maxCost);
+            if(candidate>enchant.getMaxLevel() && odds.overlevelAllowed(seed,button,enchant.getKey().getKey(),candidate-enchant.getMaxLevel())) current=candidate;
+        }
+        if(custom!=null) current=TableChances.customLevel(seed,button,enchant.getKey().hashCode(),Math.min(current,limit));
+        return Math.max(1, Math.min(limit, current));
+    }
+    public static int scaleLevel(int current, int vanillaMax, int limit, int cost, int maxCost) {
+        if (cost < 30 || limit <= vanillaMax) return Math.min(current, limit);
+        double ratio = maxCost <= 30 ? 0 : Math.min(1, Math.max(0, (double) (cost - 30) / (maxCost - 30)));
+        return Math.min(limit, Math.max(current, vanillaMax + (int) Math.round(ratio * (limit - vanillaMax))));
+    }
+
+    /** Reopening/reinserting must not reroll prices independently of the native offers. */
+    public static int[] offerCosts(int seed, int bookshelves, int maxCost) {
+        int shelves = Math.max(0, Math.min(128, bookshelves));
+        int cap = Math.max(3, Math.min(255, maxCost));
+        Random random = new Random(seed);
+        int[] costs = new int[3];
+        for (int slot = 0; slot < costs.length; slot++) {
+            int base = random.nextInt(8) + 1 + shelves / 2 + random.nextInt(shelves + 1);
+            int raw = switch (slot) {
+                case 0 -> Math.max(1, base / 3);
+                case 1 -> base * 2 / 3 + 1;
+                default -> Math.max(base, shelves * 2);
+            };
+            costs[slot] = Math.min(cap - 2 + slot, Math.max(slot == 0 ? 1 : costs[slot - 1] + 1, raw));
+        }
+        return costs;
     }
 
     @EventHandler
@@ -180,7 +196,8 @@ public class EnchantingTableListener implements Listener {
         if (name.endsWith("_SWORD")) return Enchantment.SHARPNESS;
         if (name.endsWith("_PICKAXE") || name.endsWith("_SHOVEL") || name.endsWith("_AXE") || name.endsWith("_HOE")) return Enchantment.EFFICIENCY;
         if (name.endsWith("_HELMET") || name.endsWith("_CHESTPLATE") || name.endsWith("_LEGGINGS") || name.endsWith("_BOOTS")) return Enchantment.PROTECTION;
-        if (name.endsWith("BOW")) return Enchantment.POWER;
+        if (item.getType() == Material.CROSSBOW) return Enchantment.QUICK_CHARGE;
+        if (item.getType() == Material.BOW) return Enchantment.POWER;
         return Enchantment.UNBREAKING;
     }
 

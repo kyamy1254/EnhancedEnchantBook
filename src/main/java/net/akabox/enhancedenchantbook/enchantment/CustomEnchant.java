@@ -10,18 +10,17 @@ import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.EnchantmentStorageMeta;
 import org.bukkit.inventory.meta.ItemMeta;
-import org.bukkit.persistence.PersistentDataType;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
 
 /**
  * カスタムエンチャントの基底クラス
  */
 public abstract class CustomEnchant {
+
+    public static final String NAMESPACE = "enhancedenchantbook";
 
     protected final EnhancedEnchantBookPlugin plugin;
     protected final String id;
@@ -38,13 +37,14 @@ public abstract class CustomEnchant {
                          String descriptionJa, String descriptionEn, int maxLevel, EnchantmentTier tier) {
         this.plugin = plugin;
         this.id = id;
-        this.key = (plugin != null) ? new NamespacedKey(plugin, id) : new NamespacedKey("enhancedenchantbook", id);
+        this.key = new NamespacedKey(NAMESPACE, id);
         this.nameJa = nameJa;
         this.nameEn = nameEn;
         this.descriptionJa = descriptionJa;
         this.descriptionEn = descriptionEn;
         this.maxLevel = maxLevel;
         this.tier = tier;
+        this.conflicts.addAll(RangedConflicts.forEnchant(id));
     }
 
     public String getId() {
@@ -56,6 +56,8 @@ public abstract class CustomEnchant {
     }
 
     public String getName(String lang) {
+        if ("ja".equalsIgnoreCase(lang) && plugin != null && plugin.getConfigManager() != null)
+            return plugin.getConfigManager().getEnchantmentsConfig().getString("enchantments." + id + ".name", nameJa);
         return "ja".equalsIgnoreCase(lang) ? nameJa : nameEn;
     }
 
@@ -67,7 +69,7 @@ public abstract class CustomEnchant {
         if (plugin == null || plugin.getConfigManager() == null || plugin.getConfigManager().getEnchantmentsConfig() == null) {
             return maxLevel;
         }
-        return plugin.getConfigManager().getEnchantmentsConfig().getInt("enchantments." + id + ".max-level", maxLevel);
+        return Math.max(1, Math.min(255, plugin.getConfigManager().getEnchantmentsConfig().getInt("enchantments." + id + ".max-level", maxLevel)));
     }
 
     public EnchantmentTier getTier() {
@@ -97,6 +99,10 @@ public abstract class CustomEnchant {
         this.conflicts.add(enchantId.toLowerCase());
     }
 
+    public boolean conflictsWith(CustomEnchant other) {
+        return !id.equals(other.id) && (getConflicts().contains(other.id) || other.getConflicts().contains(id));
+    }
+
     /**
      * 指定アイテムにこのエンチャントが付与可能か判定
      */
@@ -110,106 +116,53 @@ public abstract class CustomEnchant {
      */
     public abstract boolean canEnchantMaterial(Material material);
 
-    /**
-     * 該当アイテムのエンチャントレベルを取得 (PDCまたはバニラデータパック)
-     */
+    /** Native components are authoritative, including anvil and grindstone changes. */
     public int getLevel(ItemStack item) {
         if (item == null || !item.hasItemMeta()) return 0;
         ItemMeta meta = item.getItemMeta();
-
-        // 1. バニラデータパック登録エンチャントからの取得
-        Enchantment bukkitEnchant = Enchantment.getByKey(key);
-        if (bukkitEnchant != null) {
-            if (meta instanceof EnchantmentStorageMeta storageMeta) {
-                if (storageMeta.hasStoredEnchant(bukkitEnchant)) {
-                    return storageMeta.getStoredEnchantLevel(bukkitEnchant);
-                }
-            } else if (meta.hasEnchant(bukkitEnchant)) {
-                return meta.getEnchantLevel(bukkitEnchant);
-            }
-        }
-
-        // 2. PDC からの取得
-        Integer pdcLevel = meta.getPersistentDataContainer().get(key, PersistentDataType.INTEGER);
-        if (pdcLevel != null && pdcLevel > 0) {
-            return pdcLevel;
-        }
-
-        // 3. 旧RPPacksキー ("rppacks:id") からの取得互換
-        NamespacedKey legacyKey = new NamespacedKey("rppacks", id);
-        Integer legacyPdcLevel = meta.getPersistentDataContainer().get(legacyKey, PersistentDataType.INTEGER);
-        if (legacyPdcLevel != null && legacyPdcLevel > 0) {
-            return legacyPdcLevel;
-        }
-
-        return 0;
+        Enchantment nativeEnchant = Enchantment.getByKey(key);
+        int nativeLevel = nativeEnchant == null ? 0 : meta instanceof EnchantmentStorageMeta stored
+                ? stored.getStoredEnchantLevel(nativeEnchant) : meta.getEnchantLevel(nativeEnchant);
+        return Math.max(0, Math.min(255, nativeLevel));
     }
 
-    /**
-     * アイテムに本物のエンチャントおよびPDCを付与
-     */
+    /** Write native item/book components and discard the redundant cached level. */
+    private void setLevel(ItemMeta meta, int level) {
+        meta.getPersistentDataContainer().remove(key);
+        Enchantment nativeEnchant = Enchantment.getByKey(key);
+        if (nativeEnchant == null) return;
+        if (meta instanceof EnchantmentStorageMeta stored) {
+            if (level > 0) stored.addStoredEnchant(nativeEnchant, level, true);
+            else stored.removeStoredEnchant(nativeEnchant);
+        } else {
+            if (level > 0) meta.addEnchant(nativeEnchant, level, true);
+            else meta.removeEnchant(nativeEnchant);
+        }
+    }
+
     public void applyToItem(ItemStack item, int level) {
         if (item == null || level <= 0) return;
         ItemMeta meta = item.getItemMeta();
         if (meta == null) return;
-
-        // 1. PDCへの登録
-        meta.getPersistentDataContainer().set(key, PersistentDataType.INTEGER, level);
-
-        // 2. 本物のエンチャントコンポーネントを付与
-        Enchantment bukkitEnchant = Enchantment.getByKey(key);
-        if (bukkitEnchant != null) {
-            if (meta instanceof EnchantmentStorageMeta storageMeta) {
-                storageMeta.addStoredEnchant(bukkitEnchant, level, true);
-            } else {
-                meta.addEnchant(bukkitEnchant, level, true);
-            }
-        }
-
+        setLevel(meta, Math.min(255, level));
         item.setItemMeta(meta);
     }
 
-    /**
-     * アイテムからこのエンチャントを削除
-     */
     public void removeFromItem(ItemStack item) {
         if (item == null || !item.hasItemMeta()) return;
         ItemMeta meta = item.getItemMeta();
-
-        meta.getPersistentDataContainer().remove(key);
-        meta.getPersistentDataContainer().remove(new NamespacedKey("rppacks", id));
-
-        Enchantment bukkitEnchant = Enchantment.getByKey(key);
-        if (bukkitEnchant != null) {
-            if (meta instanceof EnchantmentStorageMeta storageMeta) {
-                storageMeta.removeStoredEnchant(bukkitEnchant);
-            } else {
-                meta.removeEnchant(bukkitEnchant);
-            }
-        }
-
+        setLevel(meta, 0);
         item.setItemMeta(meta);
     }
 
-    /**
-     * 指定レベルのエンチャント本アイテムスタックを生成 (バニラ標準のStoredEnchant付与・独自Loreなし)
-     */
+    /** Native stored-enchantment book; no custom lore. */
     public ItemStack createBook(int level) {
-        int validLevel = Math.max(1, Math.min(level, getMaxLevel()));
-
         ItemStack book = new ItemStack(Material.ENCHANTED_BOOK);
-        ItemMeta rawMeta = book.getItemMeta();
-        if (rawMeta != null) {
-            rawMeta.getPersistentDataContainer().set(key, PersistentDataType.INTEGER, validLevel);
-            rawMeta.getPersistentDataContainer().set(new NamespacedKey(plugin, "custom_book"), PersistentDataType.BYTE, (byte) 1);
-
-            Enchantment bukkitEnchant = Enchantment.getByKey(key);
-            if (bukkitEnchant != null && rawMeta instanceof EnchantmentStorageMeta storageMeta) {
-                storageMeta.addStoredEnchant(bukkitEnchant, validLevel, true);
-            }
-            book.setItemMeta(rawMeta);
+        ItemMeta meta = book.getItemMeta();
+        if (meta != null) {
+            setLevel(meta, Math.max(1, Math.min(level, getMaxLevel())));
+            book.setItemMeta(meta);
         }
-
         return book;
     }
 
@@ -217,7 +170,7 @@ public abstract class CustomEnchant {
         boolean isJa = "ja".equalsIgnoreCase(lang);
         return switch (id) {
             case "wide_mining" -> isJa ? "適用対象: ツルハシ, シャベル" : "Applicable: Pickaxe, Shovel";
-            case "smelting_touch" -> isJa ? "適用対象: ツルハシ, シャベル, 斧" : "Applicable: Pickaxe, Shovel, Axe";
+            case "smelting_touch" -> isJa ? "適用対象: ツルハシ" : "Applicable: Pickaxe";
             case "telepathy", "experience_boost" -> isJa ? "適用対象: 全ツール, 武器, 弓" : "Applicable: Tools, Weapons, Bows";
             case "lumberjack" -> isJa ? "適用対象: 斧" : "Applicable: Axe";
             case "wide_harvesting", "auto_plant", "wide_mowing", "wide_plowing" -> isJa ? "適用対象: クワ" : "Applicable: Hoe";
@@ -225,11 +178,12 @@ public abstract class CustomEnchant {
             case "shield_of_thorn" -> isJa ? "適用対象: 盾" : "Applicable: Shield";
             case "deflection", "anti_venom" -> isJa ? "適用対象: チェストプレート" : "Applicable: Chestplate";
             case "agility", "antigravity" -> isJa ? "適用対象: ブーツ" : "Applicable: Boots";
-            case "leaping" -> isJa ? "適用対象: レギンス, ブーツ" : "Applicable: Leggings, Boots";
+            case "leaping" -> isJa ? "適用対象: ブーツ" : "Applicable: Boots";
             case "night_vision" -> isJa ? "適用対象: ヘルメット" : "Applicable: Helmet";
             case "auto_shot" -> isJa ? "適用対象: クロスボウ" : "Applicable: Crossbow";
-            case "burst", "bomb_shot", "poison_shot", "frozen_shot", "harpoon_shot" -> isJa ? "適用対象: 弓, クロスボウ" : "Applicable: Bow, Crossbow";
-            case "soulbound" -> isJa ? "適用対象: 全アイテム" : "Applicable: All Items";
+            case "homing_shot" -> isJa ? "適用対象: 弓" : "Applicable: Bow";
+            case "trajectory_view", "burst", "bomb_shot", "poison_shot", "frozen_shot", "harpoon_shot" -> isJa ? "適用対象: 弓, クロスボウ" : "Applicable: Bow, Crossbow";
+            case "soulbound" -> isJa ? "適用対象: 道具・武器・防具（盾・エリトラ含む）" : "Applicable: Tools, Weapons and Armor (including Shields and Elytra)";
             default -> isJa ? "適用対象: 装備アイテム" : "Applicable: Equipment";
         };
     }

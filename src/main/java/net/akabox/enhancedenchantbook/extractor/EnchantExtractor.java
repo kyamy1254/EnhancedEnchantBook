@@ -49,7 +49,10 @@ public class EnchantExtractor {
         }
 
         Map<CustomEnchant, Integer> customEnchants = plugin.getRegistry().getEnchantsOnItem(mainHand);
-        Map<Enchantment, Integer> vanillaEnchants = mainHand.getEnchantments();
+        ItemMeta sourceMeta = mainHand.getItemMeta();
+        Map<Enchantment, Integer> vanillaEnchants = new HashMap<>(sourceMeta instanceof EnchantmentStorageMeta stored
+                ? stored.getStoredEnchants() : mainHand.getEnchantments());
+        vanillaEnchants.keySet().removeIf(enchant -> plugin.getRegistry().getEnchant(enchant.getKey()) != null);
 
         if (customEnchants.isEmpty() && vanillaEnchants.isEmpty()) {
             MessageUtils.sendMessage(plugin, player, "extract-no-enchants");
@@ -95,7 +98,16 @@ public class EnchantExtractor {
                 book.setItemMeta(storageMeta);
             }
             generatedBooks.add(book);
-            mainHand.removeEnchantment(entry.getKey());
+            if (mainHand.getItemMeta() instanceof EnchantmentStorageMeta stored) {
+                stored.removeStoredEnchant(entry.getKey());
+                mainHand.setItemMeta(stored);
+            } else {
+                mainHand.removeEnchantment(entry.getKey());
+            }
+        }
+
+        if (!plugin.getConfigManager().getConfig().getBoolean("extractor.preserve-item", true)) {
+            player.getInventory().setItemInMainHand(null);
         }
 
         // 経験値消費
@@ -111,7 +123,7 @@ public class EnchantExtractor {
             }
         }
 
-        player.playSound(player.getLocation(), Sound.BLOCK_GRINDSTONE_USE, 1.0f, 1.2f);
+        if (plugin.getConfigManager().getConfig().getBoolean("effects.sounds", true)) player.playSound(player.getLocation(), Sound.BLOCK_GRINDSTONE_USE, 1.0f, 1.2f);
 
         Map<String, String> placeholders = new HashMap<>();
         placeholders.put("count", String.valueOf(generatedBooks.size()));

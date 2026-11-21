@@ -12,6 +12,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
@@ -24,6 +25,7 @@ import java.util.*;
 public class EnchantmentMenuGUI implements Listener {
 
     private final EnhancedEnchantBookPlugin plugin;
+    private final Map<UUID, Object> navigation = new HashMap<>();
 
     public EnchantmentMenuGUI(EnhancedEnchantBookPlugin plugin) {
         this.plugin = plugin;
@@ -117,7 +119,7 @@ public class EnchantmentMenuGUI implements Listener {
 
             ItemBuilder displayItem = new ItemBuilder(book);
             displayItem.addLore(" ");
-            displayItem.addLore(MessageUtils.colorize(plugin.getConfigManager().getMessage("gui-click-to-get")));
+            displayItem.addLore(MessageUtils.colorize(plugin.getConfigManager().getMessage(player.hasPermission("enhancedenchantbook.admin") ? "gui-click-to-get" : "gui-view-only")));
 
             inv.setItem(slot++, displayItem.build());
         }
@@ -147,7 +149,7 @@ public class EnchantmentMenuGUI implements Listener {
         }
 
         player.openInventory(inv);
-        player.playSound(player.getLocation(), Sound.ITEM_BOOK_PAGE_TURN, 1.0f, 1.0f);
+        if (plugin.getConfigManager().getConfig().getBoolean("effects.sounds", true)) player.playSound(player.getLocation(), Sound.ITEM_BOOK_PAGE_TURN, 1.0f, 1.0f);
     }
 
     private List<CustomEnchant> getFilteredEnchants(Category category) {
@@ -180,7 +182,7 @@ public class EnchantmentMenuGUI implements Listener {
                 }
                 case RANGED -> {
                     if (id.equals("auto_shot") || id.equals("burst") || id.equals("bomb_shot") ||
-                            id.equals("poison_shot") || id.equals("frozen_shot") || id.equals("harpoon_shot")) {
+                            id.equals("poison_shot") || id.equals("frozen_shot") || id.equals("harpoon_shot") || id.equals("trajectory_view") || id.equals("homing_shot")) {
                         result.add(e);
                     }
                 }
@@ -212,13 +214,13 @@ public class EnchantmentMenuGUI implements Listener {
         // カテゴリ切り替え (0..5)
         Category[] categories = Category.values();
         if (rawSlot < categories.length) {
-            open(player, categories[rawSlot], 1);
+            queueOpen(player, event.getView().getTopInventory(), categories[rawSlot], 1);
             return;
         }
 
         // ページネーション (45: 前, 53: 次)
         if (rawSlot == 45 && holder.getPage() > 1) {
-            open(player, holder.getCategory(), holder.getPage() - 1);
+            queueOpen(player, event.getView().getTopInventory(), holder.getCategory(), holder.getPage() - 1);
             return;
         }
 
@@ -226,13 +228,17 @@ public class EnchantmentMenuGUI implements Listener {
             List<CustomEnchant> list = getFilteredEnchants(holder.getCategory());
             int maxPages = Math.max(1, (int) Math.ceil((double) list.size() / 27));
             if (holder.getPage() < maxPages) {
-                open(player, holder.getCategory(), holder.getPage() + 1);
+                queueOpen(player, event.getView().getTopInventory(), holder.getCategory(), holder.getPage() + 1);
                 return;
             }
         }
 
         // エンチャントアイテムクリック (18..44)
         if (rawSlot >= 18 && rawSlot <= 44) {
+            if (!player.hasPermission("enhancedenchantbook.admin")) {
+                MessageUtils.sendMessage(plugin, player, "no-permission");
+                return;
+            }
             ItemStack clicked = event.getCurrentItem();
             if (clicked != null && clicked.getType() == Material.ENCHANTED_BOOK) {
                 Map<CustomEnchant, Integer> map = plugin.getRegistry().getEnchantsOnItem(clicked);
@@ -242,8 +248,10 @@ public class EnchantmentMenuGUI implements Listener {
                     int level = entry.getValue();
 
                     ItemStack book = enchant.createBook(level);
-                    player.getInventory().addItem(book);
-                    player.playSound(player.getLocation(), Sound.ENTITY_ITEM_PICKUP, 1.0f, 1.2f);
+                    for (ItemStack leftover : player.getInventory().addItem(book).values()) {
+                        player.getWorld().dropItemNaturally(player.getLocation(), leftover);
+                    }
+                    if (plugin.getConfigManager().getConfig().getBoolean("effects.sounds", true)) player.playSound(player.getLocation(), Sound.ENTITY_ITEM_PICKUP, 1.0f, 1.2f);
 
                     Map<String, String> p = new HashMap<>();
                     p.put("enchant", enchant.getName(plugin.getConfigManager().getLanguage()));
@@ -251,6 +259,35 @@ public class EnchantmentMenuGUI implements Listener {
                     MessageUtils.sendMessage(plugin, player, "book-received", p);
                 }
             }
+        }
+    }
+
+    private void queueOpen(Player player, Inventory original, Category category, int page) {
+        Object token = new Object();
+        navigation.put(player.getUniqueId(),token);
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (!navigation.remove(player.getUniqueId(),token)) return;
+            if (player.isOnline() && player.getOpenInventory().getTopInventory() == original)
+                open(player,category,page);
+        });
+    }
+
+    @EventHandler
+    public void onClose(org.bukkit.event.inventory.InventoryCloseEvent event) {
+        if (event.getInventory().getHolder() instanceof GUIHolder)
+            navigation.remove(event.getPlayer().getUniqueId());
+    }
+
+    @EventHandler
+    public void onQuit(org.bukkit.event.player.PlayerQuitEvent event) {
+        navigation.remove(event.getPlayer().getUniqueId());
+    }
+
+    @EventHandler
+    public void onInventoryDrag(InventoryDragEvent event) {
+        if (event.getView().getTopInventory().getHolder() instanceof GUIHolder
+                && event.getRawSlots().stream().anyMatch(slot -> slot < event.getView().getTopInventory().getSize())) {
+            event.setCancelled(true);
         }
     }
 }

@@ -24,9 +24,9 @@ public class MobDropListener implements Listener {
         this.plugin = plugin;
     }
 
-    @EventHandler(priority = EventPriority.NORMAL)
+    @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
     public void onEntityDeath(EntityDeathEvent event) {
-        if (!plugin.getConfigManager().getLootConfig().getBoolean("mob-drops.enabled", true)) {
+        if (!plugin.getConfigManager().getLootConfig().getBoolean("mob-drops.enabled", false)) {
             return;
         }
 
@@ -35,20 +35,15 @@ public class MobDropListener implements Listener {
 
         double chance = 0.0;
         if (event.getEntity() instanceof Boss) {
-            chance = plugin.getConfigManager().getLootConfig().getDouble("mob-drops.boss-drop-chance", 0.50);
+            chance = plugin.getConfigManager().getLootConfig().getDouble("mob-drops.boss-drop-chance", 0.15);
         } else if (event.getEntity() instanceof Monster) {
-            chance = plugin.getConfigManager().getLootConfig().getDouble("mob-drops.monster-drop-chance", 0.015);
+            chance = plugin.getConfigManager().getLootConfig().getDouble("mob-drops.monster-drop-chance", 0.002);
         }
 
         if (chance <= 0.0) return;
 
-        if (ThreadLocalRandom.current().nextDouble() <= chance) {
-            CustomEnchant randomEnchant = plugin.getRegistry().getRandomWeightedEnchant();
-            if (randomEnchant != null) {
-                int level = ThreadLocalRandom.current().nextInt(1, randomEnchant.getMaxLevel() + 1);
-                ItemStack book = randomEnchant.createBook(level);
-                event.getDrops().add(book);
-            }
+        if (ThreadLocalRandom.current().nextDouble() < chance) {
+            var reward=RewardBooks.create(plugin);if(reward!=null) event.getDrops().add(reward.book());
         }
     }
 }

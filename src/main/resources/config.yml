@@ -1,3 +1,4 @@
+balance-version: 1
 # ==============================================================================
 # EnhancedEnchantBook - 全体設定 (config.yml)
 # ==============================================================================
@@ -8,9 +9,10 @@ language: ja
 # デバッグログの出力
 debug: false
 
-# 1.21+ データパック自動エクスポート
+# 26.1.2 / 26.2 データパック起動前登録
 datapack:
   auto-export: true
+  # plugins/EnhancedEnchantBook/datapacks/ 内に出力 (小文字英数字・_・-)
   folder-name: "enhanced_enchantments"
 
 # パーティクル・サウンド演出
@@ -25,7 +27,7 @@ anvil:
   bypass-too-expensive: true
   # 金床での最大必要レベル上限 (bypass-too-expensiveがtrueのときに適用)
   max-anvil-cost: 50
-  # エンチャント合成時の基礎追加コスト倍率
+  # バニラ結果に不足する限界突破レベル分の追加料金倍率（通常の合成料金は二重加算しません）
   cost-multiplier: 1.0
 
 # エンチャント抽出 (Extractor) 設定
@@ -38,6 +40,29 @@ extractor:
 
 # エンチャント台拡張設定
 enchanting_table:
+  # 候補に選ばれた後の許可率。実際の出現率はネイティブ候補抽選との積です。
+  custom-chance: 0.05
+  # 強いTierほど出にくくする倍率（0〜1）。Tierはenchantments.ymlで指定します。
+  custom-tier-chance-multipliers:
+    COMMON: 1.0
+    UNCOMMON: 0.6
+    RARE: 0.3
+    EPIC: 0.15
+    LEGENDARY: 0.05
+    MYTHIC: 0.01
+  # Lvが1増えるごとに許可率へ掛ける倍率。限界突破は通常上限+1を起点にします。
+  level-chance-multiplier: 0.5
+  # 通常エンチャントの限界突破候補の個別倍率（記載なしは1倍）。
+  overlevel-chance-multipliers:
+    sharpness: 0.5
+    power: 0.35
+    protection: 0.35
+    efficiency: 0.5
+    unbreaking: 0.5
+    density: 0.2
+    breach: 0.2
+  overlevel-chance: 0.05
+  max-extra-levels: 1
   enabled: true
   # 最大認識本棚数 (バニラ: 15 -> 拡張: 30)
   max-bookshelves: 30

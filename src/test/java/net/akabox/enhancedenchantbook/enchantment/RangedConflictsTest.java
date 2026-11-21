@@ -1,0 +1,30 @@
+package net.akabox.enhancedenchantbook.enchantment;
+
+import net.akabox.enhancedenchantbook.command.TestKitLayout;
+import org.junit.jupiter.api.Test;
+import java.util.List;
+import static org.junit.jupiter.api.Assertions.*;
+
+class RangedConflictsTest {
+    private EnchantmentRegistry registry() { var registry=new EnchantmentRegistry(null); registry.registerAll(); return registry; }
+    @Test void allEffectPairsAreExclusiveInBothDirections() {
+        var registry=registry(); var effects=List.of("bomb_shot","poison_shot","frozen_shot","harpoon_shot","homing_shot");
+        for(String a:effects) for(String b:effects) if(!a.equals(b))
+            assertTrue(registry.getEnchant(a).conflictsWith(registry.getEnchant(b)),a+" / "+b);
+        assertTrue(registry.getEnchant("burst").conflictsWith(registry.getEnchant("bomb_shot")));
+        for(String a:effects) assertFalse(registry.getEnchant("auto_shot").conflictsWith(registry.getEnchant(a)));
+        for(String a:List.of("poison_shot","frozen_shot","harpoon_shot","homing_shot")) assertFalse(registry.getEnchant("burst").conflictsWith(registry.getEnchant(a)));
+    }
+    @Test void testWeaponsAreApplicableNonConflictingAndCoverEveryRangedEffect() {
+        var registry=registry(); var weapons=TestKitLayout.ranged(); assertEquals(22,weapons.size());
+        for(var weapon:weapons) for(var entry:weapon.custom().entrySet()) {
+            var enchant=registry.getEnchant(entry.getKey()); assertTrue(enchant.canEnchantMaterial(weapon.material()));
+            assertTrue(entry.getValue()<=enchant.getMaxLevel());
+            for(String other:weapon.custom().keySet()) if(!other.equals(entry.getKey()))
+                assertFalse(enchant.conflictsWith(registry.getEnchant(other)),weapon.name());
+        }
+        for(String id:List.of("auto_shot","burst","bomb_shot","poison_shot","frozen_shot","harpoon_shot","homing_shot"))
+            assertTrue(weapons.stream().anyMatch(w->w.custom().containsKey(id)));
+        assertEquals(2,weapons.stream().filter(w->w.custom().isEmpty()).count());
+    }
+}

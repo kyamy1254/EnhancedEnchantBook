@@ -11,7 +11,6 @@ import net.akabox.enhancedenchantbook.gui.EnchantmentMenuGUI;
 import net.akabox.enhancedenchantbook.listener.EnchantEventListener;
 import net.akabox.enhancedenchantbook.loot.LootInjectListener;
 import net.akabox.enhancedenchantbook.loot.MobDropListener;
-import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /**
@@ -43,9 +42,8 @@ public class EnhancedEnchantBookPlugin extends JavaPlugin {
         this.registry = new EnchantmentRegistry(this);
         this.registry.registerAll();
 
-        // 3. データパックのエクスポート (ワールドロード・PackRepository読み込み前に配置)
+        // Datapack discovery/export happens earlier in EnhancedEnchantBootstrap.
         this.datapackExporter = new DatapackExporter(this);
-        this.datapackExporter.exportDatapack();
     }
 
     @Override
@@ -62,7 +60,13 @@ public class EnhancedEnchantBookPlugin extends JavaPlugin {
         }
         if (this.datapackExporter == null) {
             this.datapackExporter = new DatapackExporter(this);
-            this.datapackExporter.exportDatapack();
+        }
+
+        for (var enchant : registry.getAllEnchants()) {
+            if (org.bukkit.enchantments.Enchantment.getByKey(enchant.getKey()) == null) {
+                throw new IllegalStateException("Missing startup enchantment: " + enchant.getKey()
+                        + ". Check datapack errors in the startup log and restart the server.");
+            }
         }
 
         // 3. 各種モジュールの初期化
@@ -84,11 +88,8 @@ public class EnhancedEnchantBookPlugin extends JavaPlugin {
 
         // 5. コマンドの登録
         EnhancedEnchantCommand command = new EnhancedEnchantCommand(this);
-        PluginCommand cmd = getCommand("enhancedenchantbook");
-        if (cmd != null) {
-            cmd.setExecutor(command);
-            cmd.setTabCompleter(command);
-        }
+        registerCommand("enhancedenchantbook", "EnhancedEnchantBook メインコマンド",
+                java.util.List.of("eeb", "enchantbook"), command);
 
         // 6. 防具効果（暗視等）の継続維持タスク (1秒ごと)
         getServer().getScheduler().runTaskTimer(this, () -> {
@@ -96,24 +97,20 @@ public class EnhancedEnchantBookPlugin extends JavaPlugin {
                 this.eventListener.updatePlayerModifiers(player);
             }
         }, 20L, 20L);
-
-        // 7. データパックの自動同期および有効化 (初回起動時の適用漏れ防止)
-        if (this.datapackExporter != null) {
-            boolean needsReload = this.datapackExporter.syncAndEnableDatapack();
-            if (needsReload) {
-                getLogger().info("[Datapack] 初回導入またはデータパック更新を検知しました。サーバーデータパックを即時リロード (reloadData) します...");
-                getServer().getScheduler().runTask(this, () -> {
-                    try {
-                        getServer().reloadData();
-                        getLogger().info("[Datapack] サーバーデータパックの同期が完了しました。全エンチャントが即座に利用可能です。");
-                    } catch (Exception e) {
-                        getLogger().warning("[Datapack] reloadDataの実行中にエラーが発生しました: " + e.getMessage());
-                    }
-                });
+        // Held, newly acquired and fired crossbows all share the same reload path.
+        getServer().getScheduler().runTaskTimer(this, () -> {
+            for (org.bukkit.entity.Player player : getServer().getOnlinePlayers()) {
+                this.eventListener.updateAutoReload(player);
             }
-        }
+        }, 1L, 1L);
 
         getLogger().info("=================================================");
+        if (configManager.getConfig().getBoolean("debug", false)) {
+            getLogger().info("Debug: server=" + getServer().getVersion() + ", pack=" + datapackExporter.getDatapackDir()
+                    + ", enabled-enchants=" + registry.getEnabledEnchants().size());
+        }
+        if (configManager.getVanillaLimitsConfig().isSet("display-color"))
+            getLogger().warning("vanilla_limits.yml display-color is obsolete: native enchantment tooltip colors belong to the client resource pack.");
         getLogger().info(" EnhancedEnchantBook v" + getPluginMeta().getVersion() + " has been ENABLED!");
         getLogger().info(" Registered " + registry.getAllEnchants().size() + " custom enchantments.");
         getLogger().info(" Level-breaking vanilla limit system: ACTIVE");
@@ -122,14 +119,17 @@ public class EnhancedEnchantBookPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (eventListener != null) eventListener.shutdown();
+        instance = null;
         getLogger().info("EnhancedEnchantBook has been disabled.");
     }
 
     public void reload() {
         configManager.reload();
         registry.registerAll();
+        datapackExporter = new DatapackExporter(this);
         datapackExporter.exportDatapack();
-        getLogger().info("EnhancedEnchantBook reloaded successfully.");
+        getLogger().info("Settings reloaded. Datapack definitions (max-level, tier, table tags) require a server restart.");
     }
 
     public static EnhancedEnchantBookPlugin getInstance() {
@@ -147,6 +147,7 @@ public class EnhancedEnchantBookPlugin extends JavaPlugin {
     public AnvilCombineListener getAnvilListener() {
         return anvilListener;
     }
+    public EnchantEventListener getEventListener() { return eventListener; }
 
     public EnchantExtractor getExtractor() {
         return extractor;

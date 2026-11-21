@@ -41,12 +41,12 @@ public class ItemApplicabilityTest {
     }
 
     @Test
-    @DisplayName("自動精錬 (smelting_touch): ツルハシ・シャベル・斧を許可")
+    @DisplayName("自動精錬 (smelting_touch): ツルハシだけを許可")
     public void testSmeltingTouchApplicability() {
         SmeltingTouchEnchant enchant = new SmeltingTouchEnchant(null);
         assertTrue(enchant.canEnchantMaterial(Material.DIAMOND_PICKAXE));
-        assertTrue(enchant.canEnchantMaterial(Material.DIAMOND_SHOVEL));
-        assertTrue(enchant.canEnchantMaterial(Material.DIAMOND_AXE));
+        assertFalse(enchant.canEnchantMaterial(Material.DIAMOND_SHOVEL));
+        assertFalse(enchant.canEnchantMaterial(Material.DIAMOND_AXE));
         assertFalse(enchant.canEnchantMaterial(Material.DIAMOND_SWORD));
         assertFalse(enchant.canEnchantMaterial(Material.DIAMOND_HOE));
     }
@@ -63,6 +63,8 @@ public class ItemApplicabilityTest {
         assertTrue(harvesting.canEnchantMaterial(hoe));
         assertTrue(autoPlant.canEnchantMaterial(hoe));
         assertTrue(mowing.canEnchantMaterial(hoe));
+        assertFalse(mowing.canEnchantMaterial(Material.SHEARS));
+        assertFalse(mowing.canEnchantMaterial(Material.DIAMOND_SWORD));
         assertTrue(plowing.canEnchantMaterial(hoe));
 
         Material pickaxe = Material.DIAMOND_PICKAXE;
@@ -156,11 +158,42 @@ public class ItemApplicabilityTest {
     }
 
     @Test
-    @DisplayName("跳躍 (leaping): レギンス・ブーツを許可")
+    @DisplayName("跳躍 (leaping): 全素材のブーツのみ許可")
     public void testLeapingApplicability() {
         LeapingEnchant enchant = new LeapingEnchant(null);
-        assertTrue(enchant.canEnchantMaterial(Material.DIAMOND_LEGGINGS));
+        assertFalse(enchant.canEnchantMaterial(Material.DIAMOND_LEGGINGS));
+        assertFalse(enchant.canEnchantMaterial(Material.NETHERITE_LEGGINGS));
+        assertFalse(enchant.canEnchantMaterial(Material.DIAMOND_HELMET));
+        assertFalse(enchant.canEnchantMaterial(null));
+        for (Material material : Material.values()) {
+            assertEquals(material.name().endsWith("_BOOTS"), enchant.canEnchantMaterial(material), material.name());
+        }
         assertTrue(enchant.canEnchantMaterial(Material.DIAMOND_BOOTS));
         assertFalse(enchant.canEnchantMaterial(Material.DIAMOND_CHESTPLATE));
+    }
+    @Test
+    @DisplayName("魂の誓約: 道具・武器・防具だけを許可し、食料・弾薬・本・ブロックを拒絶")
+    void soulboundEquipmentOnly() {
+        var enchant = new SoulboundEnchant(null);
+        for (Material material : new Material[]{Material.DIAMOND_PICKAXE, Material.IRON_SHOVEL,
+                Material.NETHERITE_AXE, Material.GOLDEN_HOE, Material.SHEARS, Material.BRUSH,
+                Material.FLINT_AND_STEEL, Material.FISHING_ROD, Material.CARROT_ON_A_STICK,
+                Material.WARPED_FUNGUS_ON_A_STICK, Material.DIAMOND_SWORD, Material.BOW,
+                Material.CROSSBOW, Material.TRIDENT, Material.MACE, Material.TURTLE_HELMET,
+                Material.IRON_CHESTPLATE, Material.LEATHER_LEGGINGS, Material.NETHERITE_BOOTS,
+                Material.SHIELD, Material.ELYTRA, Material.WOLF_ARMOR, Material.DIAMOND_HORSE_ARMOR, Material.IRON_NAUTILUS_ARMOR}) {
+            assertTrue(enchant.canEnchantMaterial(material), material.name());
+        }
+        for (Material material : new Material[]{Material.AIR, Material.CAVE_AIR, Material.VOID_AIR,
+                Material.STONE, Material.APPLE, Material.ARROW, Material.TIPPED_ARROW,
+                Material.SPECTRAL_ARROW, Material.FIREWORK_ROCKET, Material.BOOK,
+                Material.ENCHANTED_BOOK, Material.DIAMOND, Material.SADDLE}) {
+            assertFalse(enchant.canEnchantMaterial(material), material.name());
+        }
+        assertFalse(enchant.canEnchantMaterial(null));
+        for (Material material : Material.values()) {
+            if (material.name().startsWith("LEGACY_")) assertFalse(enchant.canEnchantMaterial(material));
+            else if (material.name().endsWith("_SPEAR") || material.name().endsWith("_ARMOR")) assertTrue(enchant.canEnchantMaterial(material));
+        }
     }
 }

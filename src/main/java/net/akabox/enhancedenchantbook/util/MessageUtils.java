@@ -26,17 +26,33 @@ public final class MessageUtils {
      * プレフィックス付きでフォーマット済みメッセージを取得
      */
     public static String getFormattedMessage(EnhancedEnchantBookPlugin plugin, String key, Map<String, String> placeholders) {
-        String msg = plugin.getConfigManager().getMessage(key);
-        if (msg == null || msg.isEmpty()) {
-            msg = "&c[Missing message: " + key + "]";
-        }
-        if (placeholders != null) {
-            for (Map.Entry<String, String> entry : placeholders.entrySet()) {
-                msg = msg.replace("{" + entry.getKey() + "}", entry.getValue());
-            }
-        }
         String prefix = plugin.getConfigManager().getMessage("prefix");
-        return colorize((prefix != null ? prefix : "") + msg);
+        String style = plugin.getConfigManager().getMessage(styleKey(key));
+        return colorize((prefix != null ? prefix : "") + style + format(plugin,key,placeholders));
+    }
+
+    public static String format(EnhancedEnchantBookPlugin plugin,String key,Map<String,String> placeholders) {
+        String message=plugin.getConfigManager().getMessage(key);
+        if(message==null || message.isEmpty()) message="&c[Missing message: "+key+"]";
+        if(placeholders!=null) for(var entry:placeholders.entrySet())
+            message=message.replace("{"+entry.getKey()+"}",entry.getValue());
+        return message;
+    }
+    private static String styleKey(String key) {
+        if(java.util.Set.of("no-permission","only-player","unknown-command","player-not-found","invalid-enchantment","invalid-level",
+                "extract-no-enchants","extract-not-enough-exp","extract-no-empty-book","command-reload-failed","command-hold-item",
+                "command-incompatible-item","command-conflicting-enchantment").contains(key)) return "style-error";
+        if(java.util.Set.of("config-reloaded","book-given","book-received","item-enchanted","extract-success","command-testkit-given").contains(key)) return "style-success";
+        if(java.util.Set.of("command-usage","command-restart-required","command-testkit-warning","command-datapack-exported","lumberjack-protection").contains(key)) return "style-warning";
+        return "style-info";
+    }
+    public static void sendPanel(EnhancedEnchantBookPlugin plugin,CommandSender sender,String titleKey,java.util.List<String> lines) {
+        String border=colorize(plugin.getConfigManager().getMessage("panel-border"));
+        sender.sendMessage(border);
+        sender.sendMessage(colorize(format(plugin,"panel-title",Map.of("title",plugin.getConfigManager().getMessage(titleKey)))));
+        sender.sendMessage("");
+        for(String line:lines) sender.sendMessage(colorize("  "+line));
+        sender.sendMessage(border);
     }
 
     /**

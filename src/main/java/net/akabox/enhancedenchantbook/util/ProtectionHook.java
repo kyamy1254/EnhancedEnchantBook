@@ -10,6 +10,8 @@ import org.bukkit.event.block.BlockBreakEvent;
  * 外部保護プラグイン (WorldGuard, Towny, GriefPrevention等) との連携判定
  */
 public final class ProtectionHook {
+    private static boolean checking;
+    public static boolean isChecking() { return checking; }
 
     private ProtectionHook() {
     }
@@ -28,7 +30,18 @@ public final class ProtectionHook {
         }
 
         BlockBreakEvent testEvent = new BlockBreakEvent(block, player);
-        Bukkit.getPluginManager().callEvent(testEvent);
+        checking = true;
+        try { Bukkit.getPluginManager().callEvent(testEvent); }
+        finally { checking = false; }
         return !testEvent.isCancelled();
+    }
+    public static boolean canTill(EnhancedEnchantBookPlugin plugin, Player player, Block block) {
+        if (!plugin.getConfigManager().getConfig().getBoolean("protection.check-block-break", true)) return true;
+        var event = new org.bukkit.event.player.PlayerInteractEvent(player, org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK,
+                player.getInventory().getItemInMainHand(), block, org.bukkit.block.BlockFace.UP, org.bukkit.inventory.EquipmentSlot.HAND);
+        checking = true;
+        try { Bukkit.getPluginManager().callEvent(event); }
+        finally { checking = false; }
+        return event.useInteractedBlock() != org.bukkit.event.Event.Result.DENY && event.useItemInHand() != org.bukkit.event.Event.Result.DENY;
     }
 }

@@ -17,276 +17,145 @@ import org.bukkit.inventory.ItemStack;
 import java.io.File;
 import java.util.*;
 
-/**
- * EnhancedEnchantBook メインコマンド (/eeb)
- */
-public class EnhancedEnchantCommand implements CommandExecutor, TabCompleter {
-
+/** Role-scoped routing with a single execution/help/completion policy. */
+public class EnhancedEnchantCommand implements CommandExecutor, TabCompleter, io.papermc.paper.command.brigadier.BasicCommand {
     private final EnhancedEnchantBookPlugin plugin;
-
-    public EnhancedEnchantCommand(EnhancedEnchantBookPlugin plugin) {
-        this.plugin = plugin;
+    public EnhancedEnchantCommand(EnhancedEnchantBookPlugin plugin) { this.plugin=plugin; }
+    @Override public void execute(io.papermc.paper.command.brigadier.CommandSourceStack source,String[] args) {
+        onCommand(source.getSender(),null,"eeb",args);
     }
-
-    @Override
-    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (args.length == 0) {
-            sendHelp(sender, label);
-            return true;
+    @Override public Collection<String> suggest(io.papermc.paper.command.brigadier.CommandSourceStack source,String[] args) {
+        return onTabComplete(source.getSender(),null,"eeb",args);
+    }
+    // The root is usable when at least one leaf is granted, including admin-only accounts.
+    @Override public String permission() { return null; }
+    @Override public boolean canUse(CommandSender sender) {
+        return CommandPolicy.canUse(sender::hasPermission,sender instanceof Player);
+    }
+    @Override public boolean onCommand(CommandSender sender,Command command,String label,String[] raw) {
+        if (!canUse(sender)) { MessageUtils.sendMessage(plugin,sender,"no-permission"); return true; }
+        CommandPolicy.Route route=CommandPolicy.route(raw);
+        if (route.scope()==CommandPolicy.Scope.ADMIN && !sender.hasPermission("enhancedenchantbook.admin")) {
+            MessageUtils.sendMessage(plugin,sender,"no-permission"); return true;
         }
-
-        String sub = args[0].toLowerCase();
-        switch (sub) {
-            case "help" -> {
-                sendHelp(sender, label);
-                return true;
-            }
-            case "reload" -> {
-                if (!sender.hasPermission("enhancedenchantbook.admin")) {
-                    MessageUtils.sendMessage(plugin, sender, "no-permission");
-                    return true;
-                }
-                plugin.reload();
-                MessageUtils.sendMessage(plugin, sender, "config-reloaded");
-                return true;
-            }
-            case "menu", "gui" -> {
-                if (!(sender instanceof Player player)) {
-                    MessageUtils.sendMessage(plugin, sender, "only-player");
-                    return true;
-                }
-                if (!player.hasPermission("enhancedenchantbook.gui")) {
-                    MessageUtils.sendMessage(plugin, sender, "no-permission");
-                    return true;
-                }
-                plugin.getMenuGUI().open(player, EnchantmentMenuGUI.Category.ALL, 1);
-                return true;
-            }
-            case "extract" -> {
-                if (!(sender instanceof Player player)) {
-                    MessageUtils.sendMessage(plugin, sender, "only-player");
-                    return true;
-                }
-                if (!player.hasPermission("enhancedenchantbook.extract")) {
-                    MessageUtils.sendMessage(plugin, sender, "no-permission");
-                    return true;
-                }
-                plugin.getExtractor().extract(player);
-                return true;
-            }
+        String[] args=route.arguments().toArray(String[]::new);
+        if (args.length==0 || args.length==1 && args[0].equalsIgnoreCase("help")) {
+            sendHelp(sender,label,route.scope()); return true;
+        }
+        CommandPolicy.Entry entry=CommandPolicy.entry(args[0]);
+        if (entry==null || route.scope()!=null && entry.scope()!=route.scope()) {
+            MessageUtils.sendMessage(plugin,sender,"unknown-command"); return true;
+        }
+        // Authorization is shared by all grouped and legacy spellings and precedes argument lookup.
+        if (!sender.hasPermission(entry.permission())) { MessageUtils.sendMessage(plugin,sender,"no-permission"); return true; }
+        if (entry.playerOnly() && !(sender instanceof Player)) { MessageUtils.sendMessage(plugin,sender,"only-player"); return true; }
+        String scopedLabel=label+(route.scope()==null ? "" : " "+route.scope().name().toLowerCase(Locale.ROOT));
+        if (!entry.accepts(args.length-1)) { usage(sender,scopedLabel,entry); return true; }
+        if (entry.scope()==CommandPolicy.Scope.USER) executeUser(sender,entry.name());
+        else executeAdmin(sender,scopedLabel,entry,args);
+        return true;
+    }
+    private void executeUser(CommandSender sender,String sub) {
+        switch(sub) {
+            case "menu" -> plugin.getMenuGUI().open((Player)sender,EnchantmentMenuGUI.Category.ALL,1);
+            case "extract" -> plugin.getExtractor().extract((Player)sender);
             case "list" -> {
-                sender.sendMessage(ChatColor.AQUA + "=== [EnhancedEnchantBook エンチャント一覧] ===");
-                String lang = plugin.getConfigManager().getLanguage();
-                for (CustomEnchant e : plugin.getRegistry().getEnabledEnchants()) {
-                    sender.sendMessage(e.getTier().getColor() + "▪ " + e.getName(lang) + " (" + e.getId() + ")" +
-                            ChatColor.GRAY + " - Max: Lv." + e.getMaxLevel() + " [" + e.getTier().getDisplayName(lang) + "]");
-                }
-                return true;
+                List<String> lines=new ArrayList<>();
+                String language=plugin.getConfigManager().getLanguage();
+                for (CustomEnchant enchant:plugin.getRegistry().getEnabledEnchants())
+                    lines.add(enchant.getTier().getColor()+"▪ "+enchant.getName(language)+" &7("+enchant.getId()+") &fLv.1–"+enchant.getMaxLevel());
+                if(lines.isEmpty()) lines.add(plugin.getConfigManager().getMessage("command-list-empty"));
+                MessageUtils.sendPanel(plugin,sender,"command-list-title",lines);
             }
-            case "book" -> {
-                if (!(sender instanceof Player player)) {
-                    MessageUtils.sendMessage(plugin, sender, "only-player");
-                    return true;
+        }
+    }
+    private void executeAdmin(CommandSender sender,String label,CommandPolicy.Entry entry,String[] args) {
+        switch(entry.name()) {
+            case "reload" -> {
+                try { plugin.reload(); }
+                catch(IllegalArgumentException ex) {
+                    MessageUtils.sendMessage(plugin,sender,"command-reload-failed",Map.of("reason",String.valueOf(ex.getMessage()))); return;
                 }
-                if (!player.hasPermission("enhancedenchantbook.admin")) {
-                    MessageUtils.sendMessage(plugin, sender, "no-permission");
-                    return true;
-                }
-                if (args.length < 2) {
-                    sender.sendMessage(ChatColor.RED + "使用法: /" + label + " book <enchant> [level]");
-                    return true;
-                }
-                CustomEnchant enchant = plugin.getRegistry().getEnchant(args[1]);
-                if (enchant == null) {
-                    Map<String, String> p = new HashMap<>();
-                    p.put("enchant", args[1]);
-                    MessageUtils.sendMessage(plugin, sender, "invalid-enchantment", p);
-                    return true;
-                }
-                int level = 1;
-                if (args.length >= 3) {
-                    try {
-                        level = Integer.parseInt(args[2]);
-                    } catch (NumberFormatException e) {
-                        level = 1;
-                    }
-                }
-                level = Math.max(1, Math.min(level, enchant.getMaxLevel()));
-                ItemStack book = enchant.createBook(level);
-                player.getInventory().addItem(book);
-
-                Map<String, String> p = new HashMap<>();
-                p.put("enchant", enchant.getName(plugin.getConfigManager().getLanguage()));
-                p.put("level", String.valueOf(level));
-                MessageUtils.sendMessage(plugin, player, "book-received", p);
-                return true;
+                MessageUtils.sendMessage(plugin,sender,"config-reloaded");
+                MessageUtils.sendMessage(plugin,sender,"command-restart-required");
             }
-            case "give" -> {
-                if (!sender.hasPermission("enhancedenchantbook.admin")) {
-                    MessageUtils.sendMessage(plugin, sender, "no-permission");
-                    return true;
+            case "book", "give", "enchant" -> {
+                boolean give=entry.name().equals("give"), apply=entry.name().equals("enchant");
+                Player recipient=give ? Bukkit.getPlayerExact(args[1]) : (Player)sender;
+                if(recipient==null) { MessageUtils.sendMessage(plugin,sender,"player-not-found",Map.of("player",args[1])); return; }
+                int enchantIndex=give ? 2 : 1;
+                CustomEnchant enchant=plugin.getRegistry().getEnchant(args[enchantIndex]);
+                if(enchant==null || !enchant.isEnabled()) {
+                    MessageUtils.sendMessage(plugin,sender,"invalid-enchantment",Map.of("enchant",args[enchantIndex])); return;
                 }
-                if (args.length < 3) {
-                    sender.sendMessage(ChatColor.RED + "使用法: /" + label + " give <player> <enchant> [level]");
-                    return true;
-                }
-                Player target = Bukkit.getPlayer(args[1]);
-                if (target == null) {
-                    Map<String, String> p = new HashMap<>();
-                    p.put("player", args[1]);
-                    MessageUtils.sendMessage(plugin, sender, "player-not-found", p);
-                    return true;
-                }
-                CustomEnchant enchant = plugin.getRegistry().getEnchant(args[2]);
-                if (enchant == null) {
-                    Map<String, String> p = new HashMap<>();
-                    p.put("enchant", args[2]);
-                    MessageUtils.sendMessage(plugin, sender, "invalid-enchantment", p);
-                    return true;
-                }
-                int level = 1;
-                if (args.length >= 4) {
-                    try {
-                        level = Integer.parseInt(args[3]);
-                    } catch (NumberFormatException e) {
-                        level = 1;
+                Integer level=level(sender,args,enchantIndex+1,enchant);
+                if(level==null) return;
+                Map<String,String> values=Map.of("player",recipient.getName(),"enchant",enchant.getName(plugin.getConfigManager().getLanguage()),"level",level.toString());
+                if(apply) {
+                    ItemStack hand=recipient.getInventory().getItemInMainHand();
+                    if(hand.getType().isAir()) { MessageUtils.sendMessage(plugin,sender,"command-hold-item"); return; }
+                    if(!enchant.canEnchantItem(hand)) {
+                        MessageUtils.sendMessage(plugin,sender,"command-incompatible-item",Map.of("target",CustomEnchant.getTargetItemDescription(enchant.getId(),plugin.getConfigManager().getLanguage()))); return;
                     }
-                }
-                level = Math.max(1, Math.min(level, enchant.getMaxLevel()));
-                ItemStack book = enchant.createBook(level);
-                target.getInventory().addItem(book);
-
-                Map<String, String> p = new HashMap<>();
-                p.put("player", target.getName());
-                p.put("enchant", enchant.getName(plugin.getConfigManager().getLanguage()));
-                p.put("level", String.valueOf(level));
-                MessageUtils.sendMessage(plugin, sender, "book-given", p);
-                MessageUtils.sendMessage(plugin, target, "book-received", p);
-                return true;
-            }
-            case "enchant" -> {
-                if (!(sender instanceof Player player)) {
-                    MessageUtils.sendMessage(plugin, sender, "only-player");
-                    return true;
-                }
-                if (!player.hasPermission("enhancedenchantbook.admin")) {
-                    MessageUtils.sendMessage(plugin, sender, "no-permission");
-                    return true;
-                }
-                if (args.length < 2) {
-                    sender.sendMessage(ChatColor.RED + "使用法: /" + label + " enchant <enchant> [level]");
-                    return true;
-                }
-                ItemStack hand = player.getInventory().getItemInMainHand();
-                if (hand.getType().isAir()) {
-                    sender.sendMessage(ChatColor.RED + "アイテムをメインハンドに持ってください。");
-                    return true;
-                }
-                CustomEnchant enchant = plugin.getRegistry().getEnchant(args[1]);
-                if (enchant == null) {
-                    Map<String, String> p = new HashMap<>();
-                    p.put("enchant", args[1]);
-                    MessageUtils.sendMessage(plugin, sender, "invalid-enchantment", p);
-                    return true;
-                }
-
-                // アイテム適合性チェック
-                if (!enchant.canEnchantItem(hand)) {
-                    String lang = plugin.getConfigManager().getLanguage();
-                    sender.sendMessage(ChatColor.RED + "このアイテムには付与できません。 " + CustomEnchant.getTargetItemDescription(enchant.getId(), lang));
-                    return true;
-                }
-
-                int level = 1;
-                if (args.length >= 3) {
-                    try {
-                        level = Integer.parseInt(args[2]);
-                    } catch (NumberFormatException e) {
-                        level = 1;
+                    if(plugin.getRegistry().getEnchantsOnItem(hand).keySet().stream().anyMatch(enchant::conflictsWith)) {
+                        MessageUtils.sendMessage(plugin,sender,"command-conflicting-enchantment"); return;
                     }
+                    enchant.applyToItem(hand,level);
+                    MessageUtils.sendMessage(plugin,sender,"item-enchanted",values);
+                } else {
+                    giveOrDrop(recipient,enchant.createBook(level));
+                    if(give) MessageUtils.sendMessage(plugin,sender,"book-given",values);
+                    if(!give || recipient!=sender) MessageUtils.sendMessage(plugin,recipient,"book-received",values);
                 }
-                level = Math.max(1, Math.min(level, enchant.getMaxLevel()));
-                enchant.applyToItem(hand, level);
-
-                Map<String, String> p = new HashMap<>();
-                p.put("enchant", enchant.getName(plugin.getConfigManager().getLanguage()));
-                p.put("level", String.valueOf(level));
-                MessageUtils.sendMessage(plugin, player, "item-enchanted", p);
-                return true;
             }
             case "testkit" -> {
-                if (!(sender instanceof Player player)) {
-                    MessageUtils.sendMessage(plugin, sender, "only-player");
-                    return true;
-                }
-                if (!player.hasPermission("enhancedenchantbook.admin")) {
-                    MessageUtils.sendMessage(plugin, sender, "no-permission");
-                    return true;
-                }
-                String cat = args.length >= 2 ? args[1].toLowerCase() : "all";
-                giveTestKit(player, cat);
-                return true;
+                String category=args.length==2 ? CommandPolicy.normalize(args[1]) : "all";
+                if(!CommandPolicy.CATEGORIES.contains(category)) { usage(sender,label,entry); return; }
+                giveTestKit((Player)sender,category);
             }
             case "datapack" -> {
-                if (!sender.hasPermission("enhancedenchantbook.admin")) {
-                    MessageUtils.sendMessage(plugin, sender, "no-permission");
-                    return true;
+                switch(CommandPolicy.normalize(args[1])) {
+                    case "status" -> handleDatapackStatus(sender);
+                    case "reload" -> {
+                        MessageUtils.sendMessage(plugin,sender,"command-datapack-exporting");
+                        plugin.getDatapackExporter().exportDatapack();
+                        MessageUtils.sendMessage(plugin,sender,"command-datapack-exported");
+                    }
+                    default -> usage(sender,label,entry);
                 }
-                if (args.length < 2) {
-                    sender.sendMessage(ChatColor.RED + "使用法: /" + label + " datapack [status|reload]");
-                    return true;
-                }
-                String action = args[1].toLowerCase();
-                if (action.equals("status")) {
-                    handleDatapackStatus(sender);
-                } else if (action.equals("reload")) {
-                    handleDatapackReload(sender);
-                } else {
-                    sender.sendMessage(ChatColor.RED + "使用法: /" + label + " datapack [status|reload]");
-                }
-                return true;
-            }
-            default -> {
-                MessageUtils.sendMessage(plugin, sender, "unknown-command");
-                return true;
             }
         }
     }
-
+    private Integer level(CommandSender sender,String[] args,int index,CustomEnchant enchant) {
+        if(args.length<=index) return 1;
+        try {
+            int value=Integer.parseInt(args[index]);
+            if(value>=1 && value<=enchant.getMaxLevel()) return value;
+        } catch(NumberFormatException ignored) {}
+        MessageUtils.sendMessage(plugin,sender,"invalid-level",Map.of("level",args[index],"max",Integer.toString(enchant.getMaxLevel())));
+        return null;
+    }
+    private void usage(CommandSender sender,String label,CommandPolicy.Entry entry) {
+        MessageUtils.sendMessage(plugin,sender,"command-usage",Map.of("usage","/"+label+" "+entry.usage()));
+    }
     private void handleDatapackStatus(CommandSender sender) {
-        sender.sendMessage(ChatColor.AQUA + "=== [EnhancedEnchantBook データパックステータス] ===");
-        File dir = plugin.getDatapackExporter().getDatapackDir();
-        String packName = plugin.getDatapackExporter().getDatapackPackName();
-        sender.sendMessage(ChatColor.GRAY + "パックID: " + ChatColor.YELLOW + packName);
-        sender.sendMessage(ChatColor.GRAY + "配置パス: " + ChatColor.WHITE + (dir != null ? dir.getPath() : "未解決"));
-        sender.sendMessage(ChatColor.GRAY + "ディスクファイル: " + ((dir != null && dir.exists()) ? ChatColor.GREEN + "存在確認OK" : ChatColor.RED + "未作成"));
+        List<String> lines=new ArrayList<>();
+        File directory=plugin.getDatapackExporter().getDatapackDir();
+        String packName=plugin.getDatapackExporter().getDatapackPackName();
+        lines.add(MessageUtils.format(plugin,"command-pack-id",Map.of("value",packName)));
+        lines.add(MessageUtils.format(plugin,"command-pack-path",Map.of("value",directory==null ? "—" : directory.getPath())));
+        lines.add(MessageUtils.format(plugin,"command-pack-files",Map.of("value",state(directory!=null && directory.exists()))));
         try {
-            var manager = plugin.getServer().getDatapackManager();
-            var pack = manager.getPack(packName);
-            if (pack != null) {
-                sender.sendMessage(ChatColor.GRAY + "サーバー登録: " + ChatColor.GREEN + "登録済み (PackRepository認識済み)");
-                sender.sendMessage(ChatColor.GRAY + "有効化状態: " + (pack.isEnabled() ? ChatColor.GREEN + "有効 (Enabled)" : ChatColor.RED + "無効 (Disabled)"));
-                sender.sendMessage(ChatColor.GRAY + "互換性: " + ChatColor.YELLOW + pack.getCompatibility());
-            } else {
-                sender.sendMessage(ChatColor.GRAY + "サーバー登録: " + ChatColor.RED + "PackRepositoryに未登録 (/eeb datapack reload を実行してください)");
+            var pack=plugin.getServer().getDatapackManager().getPack(packName);
+            lines.add(MessageUtils.format(plugin,"command-pack-registered",Map.of("value",state(pack!=null))));
+            if(pack!=null) {
+                lines.add(MessageUtils.format(plugin,"command-pack-enabled",Map.of("value",state(pack.isEnabled()))));
+                lines.add(MessageUtils.format(plugin,"command-pack-compatibility",Map.of("value",pack.getCompatibility().toString())));
             }
-        } catch (Throwable t) {
-            sender.sendMessage(ChatColor.GRAY + "DatapackManager: " + ChatColor.YELLOW + "API実行不可 (" + t.getMessage() + ")");
-        }
+        } catch(Exception ex) { lines.add(MessageUtils.format(plugin,"command-pack-api-error",Map.of("reason",String.valueOf(ex.getMessage())))); }
+        MessageUtils.sendPanel(plugin,sender,"command-pack-title",lines);
     }
-
-    private void handleDatapackReload(CommandSender sender) {
-        sender.sendMessage(ChatColor.YELLOW + "[Datapack] データパックを再出力中...");
-        plugin.getDatapackExporter().exportDatapack();
-        plugin.getDatapackExporter().syncAndEnableDatapack();
-        sender.sendMessage(ChatColor.YELLOW + "[Datapack] サーバーデータパックを再同期 (reloadData) しています...");
-        try {
-            plugin.getServer().reloadData();
-            sender.sendMessage(ChatColor.GREEN + "[Datapack] データパックの同期および再読み込みが正常に完了しました！");
-        } catch (Exception e) {
-            sender.sendMessage(ChatColor.RED + "[Datapack] reloadData中にエラーが発生しました: " + e.getMessage());
-        }
-    }
+    private String state(boolean yes) { return plugin.getConfigManager().getMessage(yes ? "command-state-yes" : "command-state-no"); }
 
     private void giveTestKit(Player player, String category) {
         List<ItemStack> items = new ArrayList<>();
@@ -302,7 +171,6 @@ public class EnhancedEnchantCommand implements CommandExecutor, TabCompleter {
 
             ItemStack shovel = new ItemStack(Material.DIAMOND_SHOVEL);
             applyEnchantSafely(shovel, "wide_mining", 1);
-            applyEnchantSafely(shovel, "smelting_touch", 1);
             applyEnchantSafely(shovel, "telepathy", 1);
             items.add(shovel);
         }
@@ -310,7 +178,6 @@ public class EnhancedEnchantCommand implements CommandExecutor, TabCompleter {
         if (giveAll || category.equals("forestry")) {
             ItemStack axe = new ItemStack(Material.DIAMOND_AXE);
             applyEnchantSafely(axe, "lumberjack", 1);
-            applyEnchantSafely(axe, "smelting_touch", 1);
             applyEnchantSafely(axe, "telepathy", 1);
             items.add(axe);
             items.add(new ItemStack(Material.OAK_SAPLING, 16));
@@ -348,25 +215,27 @@ public class EnhancedEnchantCommand implements CommandExecutor, TabCompleter {
         }
 
         if (giveAll || category.equals("ranged")) {
-            ItemStack crossbow = new ItemStack(Material.CROSSBOW);
-            applyEnchantSafely(crossbow, "auto_shot", 2);
-            applyEnchantSafely(crossbow, "burst", 3);
-            applyEnchantSafely(crossbow, "bomb_shot", 1);
-            applyEnchantSafely(crossbow, "poison_shot", 2);
-            applyEnchantSafely(crossbow, "frozen_shot", 2);
-            applyEnchantSafely(crossbow, "harpoon_shot", 1);
-            items.add(crossbow);
-
-            ItemStack bow = new ItemStack(Material.BOW);
-            applyEnchantSafely(bow, "burst", 3);
-            applyEnchantSafely(bow, "bomb_shot", 1);
-            applyEnchantSafely(bow, "poison_shot", 2);
-            applyEnchantSafely(bow, "frozen_shot", 2);
-            applyEnchantSafely(bow, "harpoon_shot", 1);
-            items.add(bow);
-
+            for (var spec : TestKitLayout.ranged()) {
+                ItemStack weapon=new ItemStack(spec.material());
+                TestKitLayout.resolveCustomLevels(spec,plugin.getRegistry()::getEnchant)
+                        .forEach((id,level)->plugin.getRegistry().getEnchant(id).applyToItem(weapon,level));
+                spec.vanilla().forEach((id,level)->weapon.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.getByKey(org.bukkit.NamespacedKey.minecraft(id)),level));
+                var meta=weapon.getItemMeta();
+                meta.setDisplayName(ChatColor.AQUA + "[EEB検証] " + spec.name() + (spec.material()==Material.BOW ? " / 弓":" / クロスボウ"));
+                weapon.setItemMeta(meta); items.add(weapon);
+            }
             items.add(new ItemStack(Material.ARROW, 64));
-            items.add(new ItemStack(Material.FIREWORK_ROCKET, 64));
+            ItemStack rockets = new ItemStack(Material.FIREWORK_ROCKET,32);
+            var rocketMeta=(org.bukkit.inventory.meta.FireworkMeta)rockets.getItemMeta();
+            rocketMeta.setPower(1);
+            rocketMeta.addEffect(org.bukkit.FireworkEffect.builder().with(org.bukkit.FireworkEffect.Type.BALL_LARGE)
+                    .withColor(org.bukkit.Color.RED,org.bukkit.Color.ORANGE).trail(true).build());
+            rockets.setItemMeta(rocketMeta); items.add(rockets);
+            items.add(new ItemStack(Material.SPECTRAL_ARROW,16));
+            ItemStack tipped=new ItemStack(Material.TIPPED_ARROW,16);
+            var tippedMeta=(org.bukkit.inventory.meta.PotionMeta)tipped.getItemMeta();
+            tippedMeta.setBasePotionType(org.bukkit.potion.PotionType.HEALING);
+            tipped.setItemMeta(tippedMeta); items.add(tipped);
         }
 
         if (giveAll || category.equals("armor")) {
@@ -380,7 +249,6 @@ public class EnhancedEnchantCommand implements CommandExecutor, TabCompleter {
             items.add(chest);
 
             ItemStack legs = new ItemStack(Material.NETHERITE_LEGGINGS);
-            applyEnchantSafely(legs, "leaping", 2);
             items.add(legs);
 
             ItemStack boots = new ItemStack(Material.NETHERITE_BOOTS);
@@ -391,102 +259,64 @@ public class EnhancedEnchantCommand implements CommandExecutor, TabCompleter {
         }
 
         if (giveAll || category.equals("books")) {
-            for (CustomEnchant enchant : plugin.getRegistry().getAllEnchants()) {
+            for (CustomEnchant enchant : plugin.getRegistry().getEnabledEnchants()) {
                 items.add(enchant.createBook(enchant.getMaxLevel()));
             }
         }
 
         for (ItemStack it : items) {
-            player.getInventory().addItem(it);
+            giveOrDrop(player, it);
         }
 
-        player.sendMessage(ChatColor.GREEN + "[EEB] テストキット [" + ChatColor.YELLOW + category + ChatColor.GREEN + "] (" + items.size() + "個) を付与しました。");
+        MessageUtils.sendMessage(plugin, player, "command-testkit-given", Map.of("category",category,"count",Integer.toString(items.size())));
+        if (giveAll || category.equals("ranged")) {
+            MessageUtils.sendMessage(plugin, player, "command-testkit-warning");
+        }
+    }
+
+    private void giveOrDrop(Player player, ItemStack item) {
+        for (ItemStack leftover : player.getInventory().addItem(item).values()) {
+            player.getWorld().dropItemNaturally(player.getLocation(), leftover);
+        }
     }
 
     private void applyEnchantSafely(ItemStack item, String id, int level) {
         CustomEnchant e = plugin.getRegistry().getEnchant(id);
-        if (e != null && e.isEnabled()) {
+        if (e != null && e.isEnabled() && e.canEnchantItem(item)
+                && plugin.getRegistry().getEnchantsOnItem(item).keySet().stream().noneMatch(e::conflictsWith)) {
             e.applyToItem(item, Math.min(level, e.getMaxLevel()));
         }
     }
 
-    private void sendHelp(CommandSender sender, String label) {
-        sender.sendMessage(ChatColor.AQUA + "=== [EnhancedEnchantBook コマンドヘルプ] ===");
-        sender.sendMessage(ChatColor.YELLOW + "/" + label + " menu" + ChatColor.GRAY + " - エンチャントカタログGUIを開く");
-        sender.sendMessage(ChatColor.YELLOW + "/" + label + " extract" + ChatColor.GRAY + " - 装備のエンチャントを本に抽出");
-        sender.sendMessage(ChatColor.YELLOW + "/" + label + " list" + ChatColor.GRAY + " - 有効なカスタムエンチャント一覧を表示");
-        if (sender.hasPermission("enhancedenchantbook.admin")) {
-            sender.sendMessage(ChatColor.GOLD + "/" + label + " book <enchant> [level]" + ChatColor.GRAY + " - 指定のエンチャント本を取得");
-            sender.sendMessage(ChatColor.GOLD + "/" + label + " give <player> <enchant> [level]" + ChatColor.GRAY + " - プレイヤーに本を付与");
-            sender.sendMessage(ChatColor.GOLD + "/" + label + " enchant <enchant> [level]" + ChatColor.GRAY + " - メインハンドの装備に付与");
-            sender.sendMessage(ChatColor.GOLD + "/" + label + " testkit [category]" + ChatColor.GRAY + " - 検証用テストキット装備・本を取得");
-            sender.sendMessage(ChatColor.GOLD + "/" + label + " datapack [status|reload]" + ChatColor.GRAY + " - データパックの状態確認・再読込");
-            sender.sendMessage(ChatColor.GOLD + "/" + label + " reload" + ChatColor.GRAY + " - 設定ファイルを再読み込み");
+    private void sendHelp(CommandSender sender,String label,CommandPolicy.Scope scope) {
+        boolean shown=false;
+        for(CommandPolicy.Scope group:CommandPolicy.Scope.values()) {
+            if(scope!=null && scope!=group) continue;
+            List<String> lines=new ArrayList<>();
+            for(CommandPolicy.Entry entry:CommandPolicy.available(group,sender::hasPermission,sender instanceof Player)) {
+                String usage="/"+label+(group==CommandPolicy.Scope.ADMIN ? " admin" : "")+" "+entry.usage();
+                lines.add("&e"+usage+" &7: "+plugin.getConfigManager().getMessage("command-help-"+entry.name()));
+            }
+            if(!lines.isEmpty()) {
+                MessageUtils.sendPanel(plugin,sender,group==CommandPolicy.Scope.USER ? "command-help-title-user" : "command-help-title-admin",lines);
+                shown=true;
+            }
         }
+        if(!shown) MessageUtils.sendMessage(plugin,sender,"no-permission");
     }
-
-    @Override
-    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
-        if (args.length == 1) {
-            List<String> subs = new ArrayList<>(List.of("menu", "extract", "list", "help"));
-            if (sender.hasPermission("enhancedenchantbook.admin")) {
-                subs.addAll(List.of("book", "give", "enchant", "testkit", "datapack", "reload"));
-            }
-            return filter(subs, args[0]);
-        }
-
-        if (args.length == 2) {
-            String sub = args[0].toLowerCase();
-            if (sub.equals("book") || sub.equals("enchant")) {
-                List<String> list = new ArrayList<>();
-                for (CustomEnchant e : plugin.getRegistry().getEnabledEnchants()) {
-                    list.add(e.getId());
+    @Override public List<String> onTabComplete(CommandSender sender,Command command,String alias,String[] args) {
+        return CommandSuggestions.suggest(args,sender::hasPermission,sender instanceof Player,()-> {
+            Map<String,Integer> enchants=new LinkedHashMap<>();
+            CommandPolicy.Route route=CommandPolicy.route(args);
+            boolean apply=!route.arguments().isEmpty() && route.arguments().getFirst().equalsIgnoreCase("enchant");
+            for(CustomEnchant enchant:plugin.getRegistry().getEnabledEnchants()) {
+                if(apply && sender instanceof Player player) {
+                    ItemStack held=player.getInventory().getItemInMainHand();
+                    if(!enchant.canEnchantItem(held) || plugin.getRegistry().getEnchantsOnItem(held).keySet().stream().anyMatch(enchant::conflictsWith)) continue;
                 }
-                return filter(list, args[1]);
+                enchants.put(enchant.getId(),enchant.getMaxLevel());
             }
-            if (sub.equals("give")) {
-                List<String> players = new ArrayList<>();
-                for (Player p : Bukkit.getOnlinePlayers()) {
-                    players.add(p.getName());
-                }
-                return filter(players, args[1]);
-            }
-            if (sub.equals("testkit")) {
-                return filter(List.of("all", "mining", "farming", "forestry", "combat", "ranged", "armor", "books"), args[1]);
-            }
-            if (sub.equals("datapack")) {
-                return filter(List.of("status", "reload"), args[1]);
-            }
-        }
-
-        if (args.length == 3 && args[0].equalsIgnoreCase("give")) {
-            List<String> list = new ArrayList<>();
-            for (CustomEnchant e : plugin.getRegistry().getEnabledEnchants()) {
-                list.add(e.getId());
-            }
-            return filter(list, args[2]);
-        }
-
-        if (args.length == 3 && (args[0].equalsIgnoreCase("book") || args[0].equalsIgnoreCase("enchant"))) {
-            CustomEnchant e = plugin.getRegistry().getEnchant(args[1]);
-            if (e != null) {
-                List<String> levels = new ArrayList<>();
-                for (int i = 1; i <= e.getMaxLevel(); i++) levels.add(String.valueOf(i));
-                return levels;
-            }
-        }
-
-        return Collections.emptyList();
-    }
-
-    private List<String> filter(List<String> list, String input) {
-        String lower = input.toLowerCase();
-        List<String> result = new ArrayList<>();
-        for (String s : list) {
-            if (s.toLowerCase().startsWith(lower)) {
-                result.add(s);
-            }
-        }
-        return result;
+            return enchants;
+        },()->Bukkit.getOnlinePlayers().stream().filter(player->!(sender instanceof Player viewer) || viewer.canSee(player)).map(Player::getName).toList());
     }
 }

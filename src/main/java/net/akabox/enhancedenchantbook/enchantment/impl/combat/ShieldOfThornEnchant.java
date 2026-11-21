@@ -13,7 +13,7 @@ public class ShieldOfThornEnchant extends CustomEnchant {
 
     public ShieldOfThornEnchant(EnhancedEnchantBookPlugin plugin) {
         super(plugin, "shield_of_thorn", "棘の盾", "Shield of Thorn",
-                "盾でガード姿勢をとっている際、正面からの近接攻撃ダメージを攻撃者に反射(Lv1: 1.0倍, Lv2: 1.5倍, Lv3: 2.0倍)します。",
+                "実際に防いだ近接ダメージの25/50/75%を反射します。メイス・槍は構え始めの受け流しで強く反撃します。",
                 "Reflects blocked melee damage back at the attacker while blocking with a shield.",
                 3, EnchantmentTier.RARE);
     }
@@ -25,9 +25,9 @@ public class ShieldOfThornEnchant extends CustomEnchant {
 
     public double getDamageMultiplier(int level) {
         double base = plugin.getConfigManager().getEnchantmentsConfig()
-                .getDouble("enchantments.shield_of_thorn.base-damage-multiplier", 0.5);
+                .getDouble("enchantments.shield_of_thorn.base-damage-multiplier", 0.0);
         double perLevel = plugin.getConfigManager().getEnchantmentsConfig()
-                .getDouble("enchantments.shield_of_thorn.damage-multiplier-per-level", 0.5);
+                .getDouble("enchantments.shield_of_thorn.damage-multiplier-per-level", 0.25);
         return base + (level * perLevel);
     }
 }

@@ -10,6 +10,9 @@ import org.bukkit.inventory.ItemStack;
  * 反重力 (antigravity): ブーツ装備時に重力を約1/3に低減し、落下ダメージを完全無効化
  */
 public class AntigravityEnchant extends CustomEnchant {
+    public static boolean prevents(org.bukkit.NamespacedKey type) {
+        return type.equals(org.bukkit.NamespacedKey.minecraft("fall")) || type.equals(org.bukkit.NamespacedKey.minecraft("stalagmite"));
+    }
 
     public AntigravityEnchant(EnhancedEnchantBookPlugin plugin) {
         super(plugin, "antigravity", "反重力", "Antigravity",

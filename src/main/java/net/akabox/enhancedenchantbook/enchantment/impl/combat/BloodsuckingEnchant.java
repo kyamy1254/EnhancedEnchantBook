@@ -13,7 +13,7 @@ public class BloodsuckingEnchant extends CustomEnchant {
 
     public BloodsuckingEnchant(EnhancedEnchantBookPlugin plugin) {
         super(plugin, "bloodsucking", "吸血", "Bloodsucking",
-                "敵エンティティを撃破した際、相手の最大HPの一定割合(Lv1: 5%, Lv2: 10%, Lv3: 15%)を自身のHPとして回復します。",
+                "敵エンティティを撃破した際、相手の最大HPの一定割合(Lv1: 5%, Lv2: 10%, Lv3: 15%)を自身のHPとして回復します。標準の1撃破あたりの回復上限は2/3/4HPです。",
                 "Restores health equal to a percentage of the defeated enemy's max HP upon killing them.",
                 3, EnchantmentTier.EPIC);
     }

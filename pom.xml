@@ -6,18 +6,19 @@
 
     <groupId>net.akabox.enhancedenchantbook</groupId>
     <artifactId>EnhancedEnchantBook</artifactId>
-    <version>1.0.0</version>
+    <version>1.4.2</version>
     <packaging>jar</packaging>
 
     <name>EnhancedEnchantBook</name>
-    <description>Minecraft 1.21+ 強化・追加エンチャント本プラグイン (バニラ限界突破・25種カスタムエンチャント・金床合成・GUI)</description>
+    <description>Minecraft 26.1.2 / 26.2 強化・追加エンチャント本プラグイン (26種カスタムエンチャント)</description>
 
     <properties>
-        <java.version>21</java.version>
+        <java.version>25</java.version>
+        <paper-api.version>26.1.2.build.74-stable</paper-api.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-        <maven.compiler.source>21</maven.compiler.source>
-        <maven.compiler.target>21</maven.compiler.target>
+        <maven.compiler.source>25</maven.compiler.source>
+        <maven.compiler.target>25</maven.compiler.target>
     </properties>
 
     <repositories>
@@ -38,7 +39,7 @@
         <dependency>
             <groupId>io.papermc.paper</groupId>
             <artifactId>paper-api</artifactId>
-            <version>26.1.2.build.74-stable</version>
+            <version>${paper-api.version}</version>
             <scope>provided</scope>
         </dependency>
 
@@ -75,7 +76,7 @@
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>3.13.0</version>
                 <configuration>
-                    <release>21</release>
+                    <release>${java.version}</release>
                     <encoding>UTF-8</encoding>
                 </configuration>
             </plugin>

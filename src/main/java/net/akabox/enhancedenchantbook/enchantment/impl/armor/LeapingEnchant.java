@@ -7,14 +7,14 @@ import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 
 /**
- * 跳躍 (leaping): レギンスまたはブーツ装備時に跳躍力上昇効果を常時付与
+ * 跳躍 (leaping): ブーツ装備時に跳躍力上昇効果を常時付与
  */
 public class LeapingEnchant extends CustomEnchant {
 
     public LeapingEnchant(EnhancedEnchantBookPlugin plugin) {
         super(plugin, "leaping", "跳躍", "Leaping",
-                "レギンスまたはブーツ装備時、跳躍力上昇効果(Lv1: 跳躍I, Lv2: 跳躍II)を常時付与します。",
-                "Grants continuous Jump Boost effect while wearing enchanted leggings or boots.",
+                "ブーツ装備時、ジャンプ初速を強化します。高さの目安はLv1で1.5倍、Lv2で2倍です。",
+                "Increases native jump strength; approximately 1.5x / 2x jump height at levels I / II.",
                 2, EnchantmentTier.UNCOMMON);
     }
 
@@ -22,6 +22,6 @@ public class LeapingEnchant extends CustomEnchant {
     public boolean canEnchantMaterial(Material material) {
         if (material == null) return false;
         String name = material.name();
-        return name.endsWith("_LEGGINGS") || name.endsWith("_BOOTS");
+        return name.endsWith("_BOOTS");
     }
 }

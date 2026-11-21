@@ -60,7 +60,7 @@ public class SmeltingTouchEnchant extends CustomEnchant {
     public boolean canEnchantMaterial(Material material) {
         if (material == null) return false;
         String name = material.name();
-        return name.endsWith("_PICKAXE") || name.endsWith("_SHOVEL") || name.endsWith("_AXE");
+        return name.endsWith("_PICKAXE");
     }
 
     public Material getSmeltedResult(Material raw) {

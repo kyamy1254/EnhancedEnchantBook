@@ -13,8 +13,8 @@ public class AntiVenomEnchant extends CustomEnchant {
 
     public AntiVenomEnchant(EnhancedEnchantBookPlugin plugin) {
         super(plugin, "anti_venom", "毒耐性", "Anti Venom",
-                "チェストプレート装備時、毒やウィザーなどの持続時間を80%短縮し魔法ダメージを75%軽減します(回復効果が少し低下する副作用あり)。",
-                "Shortens harmful debuff durations by 80% and reduces magic damage by 75% while worn on chestplate.",
+                "チェストプレート装備時、毒やウィザーなどの持続時間を60%短縮し魔法ダメージを50%軽減します(回復効果が少し低下する副作用あり)。",
+                "Shortens harmful debuff durations by 60% and reduces magic damage by 50% while worn on chestplate.",
                 1, EnchantmentTier.RARE);
     }
 

@@ -1,3 +1,4 @@
+balance-version: 1
 # ==============================================================================
 # EnhancedEnchantBook - バニラエンチャント限界突破設定 (vanilla_limits.yml)
 # ==============================================================================
@@ -6,8 +7,6 @@
 
 enabled: true
 
-# 限界突破エンチャントの表示カラー
-display-color: "&9" # 青色 (例: &9鋭さ VI)
 
 # 各エンチャントの限界突破上限設定
 limits:
@@ -21,7 +20,7 @@ limits:
   sweeping_edge: 5       # 範囲ダメージ増加 (バニラ最大: 3)
 
   # 防具・防御系
-  protection: 10         # ダメージ軽減 (バニラ最大: 4)
+  protection: 6
   fire_protection: 10    # 火炎耐性 (バニラ最大: 4)
   feather_falling: 10    # 落下耐性 (バニラ最大: 4)
   blast_protection: 10   # 爆発耐性 (バニラ最大: 4)
@@ -29,14 +28,14 @@ limits:
   respiration: 5         # 水中呼吸 (バニラ最大: 3)
   aqua_affinity: 1       # 水中採掘 (バニラ最大: 1)
   thorns: 5              # 棘の鎧 (バニラ最大: 3)
-  depth_strider: 5       # 水中移動 (バニラ最大: 3)
+  depth_strider: 3
   soul_speed: 5          # ソウルスピード (バニラ最大: 3)
   swift_sneak: 5         # スニーク速度上昇 (バニラ最大: 3)
 
   # ツール・採掘系
-  efficiency: 10         # 効率強化 (バニラ最大: 5)
+  efficiency: 8
   silk_touch: 1          # シルクタッチ (バニラ最大: 1)
-  unbreaking: 10         # 耐久力 (バニラ最大: 3)
+  unbreaking: 6
   fortune: 5             # 幸運 (バニラ最大: 3)
 
   # 弓・クロスボウ・トライデント・メイス
@@ -51,9 +50,9 @@ limits:
   riptide: 5             # 激流 (バニラ最大: 3)
   channeling: 1          # 召雷 (バニラ最大: 1)
   multishot: 1           # 拡散 (バニラ最大: 1)
-  quick_charge: 5        # 高速装填 (バニラ最大: 3)
+  quick_charge: 3
   piercing: 6            # 貫通 (バニラ最大: 4)
   mending: 1             # 修繕 (バニラ最大: 1)
-  density: 10            # 密度 (バニラ最大: 5)
-  breach: 6              # 突破 (バニラ最大: 4)
+  density: 6
+  breach: 4
   wind_burst: 5          # ウィンドバースト (バニラ最大: 3)

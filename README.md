@@ -1,48 +1,89 @@
-# EnhancedEnchantBook
+# EnhancedEnchantBook 1.4.2
 
-Minecraft 1.21+ / 26.1+ (Paper / Purpur) 向け 強化・追加エンチャント本プラグイン
+エンチャント台の候補許可率を、希少度・付与Lv・通常の限界突破の種類に応じて低減します。バースト・ホーミングなどの高レベルをさらに希少にし、出し入れでの再抽選防止と表示・結果の一致を維持します。
 
----
+[更新内容](RELEASE_1.4.2.md)・[台の抽選確率と設定](ENCHANTING_TABLE_BALANCE.md)・[確認手順](TESTKIT_GUIDE.md)。1.4.0の戦闘調整と司書の値上げは[バランス資料](balance/README.md)にあります。このPCでサーバーは起動していません。
 
-## 主な機能
+Paper / Purpur **26.1.2・26.2**、Java **25**向けのエンチャント本プラグインです。カスタム26種、金床合成・抽出、カタログ、エンチャント台、戦利品、司書取引を提供します。
 
-1. **バニラエンチャント限界突破 (Level-Breaking)**
-   - 金床で最大レベル同士（鋭さV＋鋭さV＝鋭さVI等）を合成し、バニラ上限を超えた強化が可能。
-   - 美しい専用カラー付きLore（例: `鋭さ VI`, `効率強化 VII`）を自動描画。
-2. **全25種類の強力なカスタムエンチャント**
-   - 採掘・採取（採掘範囲、自動精錬、精神感応、叡智）
-   - 林業（一括伐採）
-   - 農業（収穫範囲、種蒔き効率、草刈特効、耕起範囲）
-   - 近接戦闘・防御（吸血、棘の盾、偏向、魂の誓約）
-   - 遠隔射撃（自動装填、バースト、ボムショット、ポイズンショット、フローズンショット、ハープーンショット）
-   - 防具・機動力（俊足、跳躍、反重力、毒耐性、暗視、水面歩行）
-3. **エンチャント抽出システム (Extractor)**
-   - `/eeb extract` で不要になった装備からエンチャントを本に還元。
-4. **GUIエンチャントカタログ**
-   - `/eeb menu` でゲーム内から全エンチャントの説明や本を確認・入手。
-5. **ワールド自然統合**
-   - ダンジョンチェスト、釣り、村人取引、モブ討伐ドロップへの出現設定。
-6. **1.21+ / 26.1+ データパック自動出力**
-   - `pack_format: 101` に対応し、サーバー起動時に自動配置。
+## 導入と更新
 
----
+1. サーバーを停止し、pluginsの旧JARを `EnhancedEnchantBook-1.4.2.jar` に交換します。
+2. 通常起動します。bootstrapでMinecraftのレジストリー構築前にパックを生成・有効化します。
+3. `/eeb admin datapack status` と [TESTKIT_GUIDE.md](TESTKIT_GUIDE.md) で確認します。
 
-## コマンド & 権限
+生成先は `plugins/EnhancedEnchantBook/datapacks/enhanced_enchantments/`、パックIDは `EnhancedEnchantBook/enhanced_enchantments` です。現行名前空間 `enhancedenchantbook` の26種だけを生成します。旧形式は移行済みとして、互換登録・アイテム移行・旧パック除外処理を削除しました。
 
-- `/eeb menu` (`enhancedenchantbook.gui`): カタログGUIを開く
-- `/eeb extract` (`enhancedenchantbook.extract`): メインハンド装備から本へ抽出
-- `/eeb list` (`enhancedenchantbook.use`): エンチャント一覧表示
-- `/eeb book <enchant> [level]` (`enhancedenchantbook.admin`): エンチャント本を取得
-- `/eeb give <player> <enchant> [level]` (`enhancedenchantbook.admin`): プレイヤーに本を付与
-- `/eeb enchant <enchant> [level]` (`enhancedenchantbook.admin`): 装備に直接付与
-- `/eeb reload` (`enhancedenchantbook.admin`): 設定再読み込み
+設定はバックアップ後、不足項目を追加し、旧標準の数値だけ新バランスへ一度更新します。独自値・コメントは保持します。既存の装備・取引は格下げしません。生成済みファイルは管理リストで更新し、廃止した管理対象ファイルだけ退避します。手動管理の `datapack.auto-export: false` では出力しません。更新手順は [UPGRADE_GUIDE.md](UPGRADE_GUIDE.md) を参照してください。
 
----
+## 1.3.4 の射撃表示・操作改善
 
-## ビルド方法
+弾道予測は、手前4ブロックを省き、骨粉成長の緑の粒子で予測線を描きます。実際に予測できたブロック着弾点を成長粒子の輪と中心点で強調します。名前を変更しても内部ID `trajectory_view` と既存装備は維持します。
+
+ホーミング弾はLv1/2/3で標準3/6/9度ずつ旋回します。チャージ中の照準範囲を12度へ広げ、完了後は27度まで外れても同じ相手を捕捉します。射手だけに赤い輪郭で相手を示し、経験値音を3段階で鳴らし、射手の専用ゲージに進捗を表示します。詳細は [RELEASE_1.3.4.md](RELEASE_1.3.4.md)、比較装備は `/eeb admin testkit ranged` の22本です。
+
+## 1.3.0 の追加・修正
+
+弾道予測（弓・クロスボウの射手専用の予測表示）とホーミング弾（弓専用、3段階の捕捉、個別発光、威力75%）を追加しました。金床で本の束を失う問題、硬度0の作物の範囲収穫の耐久不足、死亡ドロップの後段変更の無視、連射花火が周囲の無敵時間を解除する問題を修正しました。
+
+新しい本・装備は `/eeb admin testkit ranged` で比較できます。更新時はサーバーを停止してJARを交換し、通常起動してください。新しい登録の反映には再起動が必要です。[RELEASE_1.3.4.md](RELEASE_1.3.4.md) と [TESTKIT_GUIDE.md](TESTKIT_GUIDE.md) に仕様と確認手順をまとめています。
+
+## コマンド整理（1.2.2から維持）
+
+一般向けは `/eeb ...`、管理者向けは `/eeb admin ...` へ分けました。実行・ヘルプ・TAB補完は同じ権限定義を参照します。従来の短縮形も同じ権限で利用できます。詳細は [COMMANDS_GUIDE.md](COMMANDS_GUIDE.md) を参照してください。
+
+## 1.2.1 の修正
+
+砥石後の隠れた効果、死亡キャンセル時の報酬、装填済み矢の誤判定、氷の復元情報の消失、偏向の向き、他プラグイン由来の毒耐性、GUI切り替え、ハープーンの特殊矢効果を修正しました。
+
+偏向の反撃矢は重力を受け、標準10秒で消えます。ハープーンは通常矢だけを変換し、効果付き矢・光の矢・花火はそのまま発射します。変更内容と確認ポイントは [REVIEW_FIXES_1.2.1.md](REVIEW_FIXES_1.2.1.md) を参照してください。
+
+## 維持する動作
+
+- 精神感応を「自動回収」へ改名。内部IDのtelepathyと既存装備は維持し、旧標準名の設定は最初の更新時に置き換えます。
+- ハープーンは実トライデントを小型表示し、矢と同じ重力で落下。水中抵抗の補正は維持し、弓のチャージで初速が変わります。地面に残り、拾得不可、約60秒で掃除します。
+- 自動装填はLv1/2/3で標準0.4秒/0.3秒/0.2秒。オフハンド弾薬優先・拡散・花火に対応します。
+- 毒・氷の追加効果を、拾った通常矢に残しません。元からの効果付き矢や光の矢は保持します。
+- ボムは白いバニラ爆発粒子を小範囲に短時間表示。大量の煙の噴射を削除し、自爆と通常の爆発ダメージを維持します。
+- バーストのクロスボウ音、ブーツ限定の跳躍、範囲破壊のプレイヤー処理・全ブロックの破壊エフェクト、自動回収の拾得音統一を維持します。
+
+全26種の効果・対象・排他関係は [ENCHANTMENTS_REFERENCE.md](ENCHANTMENTS_REFERENCE.md) にまとめています。
+
+## コマンド
+
+| コマンド | 権限・動作 |
+|---|---|
+| `/eeb menu` | `enhancedenchantbook.gui`: カタログ閲覧。クリックによる本取得には `enhancedenchantbook.admin` が必要 |
+| `/eeb extract` | `enhancedenchantbook.extract`: メインハンドのエンチャントを抽出。オフハンドに空の本が必要 |
+| `/eeb list` | `enhancedenchantbook.use`: 有効エンチャント一覧 |
+| `/eeb admin book <enchant> [level]` | 管理者: 本取得 |
+| `/eeb admin give <player> <enchant> [level]` | 管理者: 本付与 |
+| `/eeb admin enchant <enchant> [level]` | 管理者: 手持ち装備へ付与 |
+| `/eeb admin testkit [category]` | 管理者: 検証用装備 |
+| `/eeb admin reload` | 管理者: 設定再読み込みとデータパック再出力 |
+| `/eeb admin datapack status` | 管理者: パック状態確認 |
+| `/eeb admin datapack reload` | 管理者: データパック再出力。定義反映には再起動が必要 |
+
+エンチャントの最大レベル・Tier・データパックのタグなど、起動時の登録情報を変更した場合は**サーバーを再起動**してください。設定再読み込みだけで定義が反映されたとは表示しません。
+
+## ビルドと検証
 
 ```powershell
-.\mvnw.cmd clean package
+.\mvnw.cmd verify
+.\mvnw.cmd "-Dpaper-api.version=26.2.build.133-stable" verify
 ```
 
-生成物は `target/EnhancedEnchantBook-1.0.0.jar` に出力されます。
+共通JARは26.1.2 APIを基準にビルドします。統合試験の準備と別PCでの実行方法は [integration/README.md](integration/README.md)、検証結果は [RELEASE_1.3.4.md](RELEASE_1.3.4.md) を参照してください。このPCではサーバーを起動しません。視覚・音・Purpur・外部保護プラグインの実動作は利用者環境で確認済みです（2026-10-18の報告）。
+
+
+捕捉・発射・後始末の設計と確認する条件は [AIMING_DESIGN.md](AIMING_DESIGN.md) にまとめています。
+
+
+設定項目と更新時の扱いは [AIMING_SETTINGS.md](AIMING_SETTINGS.md) を参照してください。ホーミングの捕捉・保持距離は標準64ブロックです。発射後は矢から対象の実追尾点まで64ブロック以内、最大100tick（通常5秒）で誘導し、総飛距離の制限とは別です。エンドラは標準で頭の実当たり判定の中心を狙い、設定で胴体へ変更できます。着地中などのバニラ側の矢の無効化は変更しません。
+
+
+## 1.3.4：ranged kitの比較レベル
+
+`/eeb admin testkit ranged` は、通常入手用の設定上限が1でも、自動装填Lv I・II・IIIを指定どおり生成します。旧設定の上限1・2は、更新時に一度だけ標準の3へ移行します。更新後に意図して設定した上限は維持します。有効/無効・適用対象・排他関係は引き続き守ります。既に配布した武器のレベルは変更しないため、新しいキットを配布して比較してください。ネイティブ関数 `enhancedenchantbook:test_all` の固定レベルと揃えました。
+
+自動装填の標準仕様はLv I・II・IIIの3段階です。設定更新版4へ移行し、旧上限1・2を一度だけ3へ更新します。bootstrapで更新してから登録用JSONを生成するため、通常の再起動でネイティブ側の最大レベルも3になります。更新前の設定はバックアップします。

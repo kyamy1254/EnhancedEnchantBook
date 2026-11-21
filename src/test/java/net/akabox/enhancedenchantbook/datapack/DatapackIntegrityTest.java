@@ -1,59 +1,222 @@
 package net.akabox.enhancedenchantbook.datapack;
 
-import org.junit.jupiter.api.DisplayName;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import net.akabox.enhancedenchantbook.enchantment.EnchantmentRegistry;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
-import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
-import java.util.List;
+import java.nio.file.Path;
+import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * データパック整合性およびテスト用ファンクションの単体テスト
- */
-public class DatapackIntegrityTest {
+class DatapackIntegrityTest {
+    @TempDir Path data;
 
-    private static final List<String> ALL_ENCHANT_IDS = List.of(
-            "wide_mining", "smelting_touch", "telepathy", "experience_boost",
-            "lumberjack",
-            "wide_harvesting", "auto_plant", "wide_mowing", "wide_plowing",
-            "bloodsucking", "shield_of_thorn", "deflection", "soulbound",
-            "auto_shot", "burst", "bomb_shot", "poison_shot", "frozen_shot", "harpoon_shot",
-            "agility", "leaping", "antigravity", "anti_venom", "night_vision"
-    );
+    private DatapackExporter exporter(YamlConfiguration config, YamlConfiguration enchants) {
+        EnchantmentRegistry registry = new EnchantmentRegistry(null);
+        registry.registerAll();
+        return new DatapackExporter(config, enchants, registry.getAllEnchants(), data.toFile(), Logger.getAnonymousLogger());
+    }
 
-    @Test
-    @DisplayName("mcfunction検証: test_all.mcfunction が存在し全24種エンチャント本を含んでいること")
-    public void testTestAllFunctionIntegrity() throws IOException {
-        File funcFile = new File("src/main/resources/datapack/data/enhancedenchantbook/function/test_all.mcfunction");
-        assertTrue(funcFile.exists(), "test_all.mcfunction がリソース内に存在すること");
+    private JsonObject json(DatapackExporter exporter, String relative) throws IOException {
+        return JsonParser.parseString(Files.readString(exporter.getDatapackDir().toPath().resolve(relative))).getAsJsonObject();
+    }
 
-        String content = Files.readString(funcFile.toPath());
-        assertFalse(content.isBlank());
-
-        for (String id : ALL_ENCHANT_IDS) {
-            assertTrue(content.contains("enhancedenchantbook:" + id),
-                    "test_all.mcfunction に " + id + " の付与コマンドが含まれていること");
+    @Test void firstBootCreatesCompletePackWithoutBukkitServerOrExistingWorld() throws IOException {
+        YamlConfiguration config = EnhancedEnchantBootstrap.loadConfig(data, "config.yml");
+        var enchants = EnhancedEnchantBootstrap.loadConfig(data, "enchantments.yml");
+        DatapackExporter exporter = exporter(config, enchants);
+        exporter.exportDatapack();
+        assertTrue(exporter.isNewlyExported());
+        assertEquals("EnhancedEnchantBook/enhanced_enchantments", exporter.getDatapackPackName());
+        assertTrue(exporter.getDatapackDir().toPath().startsWith(data));
+        Path definitions = exporter.getDatapackDir().toPath().resolve("data/enhancedenchantbook/enchantment");
+        try (var paths = Files.list(definitions)) { assertEquals(26, paths.count()); }
+        assertFalse(Files.exists(exporter.getDatapackDir().toPath().resolve("data/rppacks/enchantment")));
+        try (var paths = Files.walk(exporter.getDatapackDir().toPath())) {
+            for (Path path : paths.filter(p -> p.toString().endsWith(".json")).toList()) {
+                var parsed=JsonParser.parseString(Files.readString(path));
+                assertTrue(path.getFileName().toString().equals(".eeb-managed-files.json") ? parsed.isJsonArray() : parsed.isJsonObject(),path.toString());
+            }
+        }
+        String function = Files.readString(exporter.getDatapackDir().toPath().resolve("data/enhancedenchantbook/function/test_all.mcfunction"));
+        try(var bundled=DatapackIntegrityTest.class.getResourceAsStream("/datapack/data/enhancedenchantbook/function/test_all.mcfunction")) {
+            assertNotNull(bundled);
+            assertEquals(function,new String(bundled.readAllBytes(),java.nio.charset.StandardCharsets.UTF_8),"bundled test function must match startup generation");
+        }
+        EnchantmentRegistry registry = new EnchantmentRegistry(null);
+        registry.registerAll();
+        for (var enchant : registry.getAllEnchants()) {
+            assertTrue(function.contains("enchanted_book[stored_enchantments={\"enhancedenchantbook:" + enchant.getId()));
         }
     }
 
-    @Test
-    @DisplayName("pack.mcmeta互換性: 1.21(48)〜26.1+(105)の min_format / max_format が正しく定義されていること")
-    public void testPackMetaContent() {
-        String packMeta = """
-                {
-                  "pack": {
-                    "pack_format": 101,
-                    "min_format": [48, 0],
-                    "max_format": [105, 0],
-                    "description": "EnhancedEnchantBook Custom Enchantments Datapack"
-                  }
-                }
-                """;
-        assertTrue(packMeta.contains("\"pack_format\": 101"));
-        assertTrue(packMeta.contains("\"min_format\": [48, 0]"));
-        assertTrue(packMeta.contains("\"max_format\": [105, 0]"));
+    @Test void metadataCoversBothSupportedVersions() throws IOException {
+        var exporter = exporter(new YamlConfiguration(), new YamlConfiguration());
+        exporter.exportDatapack();
+        var pack = json(exporter, "pack.mcmeta").getAsJsonObject("pack");
+        assertEquals(101, pack.getAsJsonArray("min_format").get(0).getAsInt());
+        assertEquals(107, pack.getAsJsonArray("max_format").get(0).getAsInt());
+        assertEquals(1, pack.getAsJsonArray("max_format").get(1).getAsInt());
+    }
+
+    @Test void onlyCurrentDefinitionsAreProducedDespiteUnusedConfiguration() throws IOException {
+        var config=new YamlConfiguration();
+        config.set("datapack.register-legacy-enchantments", true);
+        var exporter=exporter(config,new YamlConfiguration());exporter.exportDatapack();
+        try(var paths=Files.walk(exporter.getDatapackDir().toPath().resolve("data"))) {
+            var definitions=paths.filter(p->p.toString().contains("enchantment") && p.getFileName().toString().endsWith(".json")
+                    && !p.toString().contains("tags")).toList();
+            assertEquals(26,definitions.size());
+            assertTrue(definitions.stream().allMatch(p->p.getParent().getParent().getFileName().toString().equals("enhancedenchantbook")));
+        }
+    }
+
+    @Test void repeatedExportIsUnchangedAndConfigEditsAreDetected() throws IOException {
+        var config = new YamlConfiguration();
+        var enchants = new YamlConfiguration();
+        var exporter = exporter(config, enchants);
+        exporter.exportDatapack();
+        exporter.exportDatapack();
+        assertFalse(exporter.isNewlyExported());
+        enchants.set("enchantments.agility.max-level", 4);
+        exporter.exportDatapack();
+        assertTrue(exporter.isNewlyExported());
+        assertEquals(4, json(exporter, "data/enhancedenchantbook/enchantment/agility.json").get("max_level").getAsInt());
+    }
+
+    @Test void disabledEnchantAndTreasureAreExcludedFromTableTagButRemainRegistered() throws IOException {
+        var enchants = new YamlConfiguration();
+        enchants.set("enchantments.agility.enabled", false);
+        var exporter = exporter(new YamlConfiguration(), enchants);
+        exporter.exportDatapack();
+        var tag = json(exporter, "data/minecraft/tags/enchantment/in_enchanting_table.json").getAsJsonArray("values");
+        assertEquals(24, tag.size());
+        assertFalse(tag.toString().contains("agility"));
+        assertFalse(tag.toString().contains("soulbound"));
+        assertNotNull(json(exporter, "data/enhancedenchantbook/enchantment/agility.json"));
+    }
+
+    @Test void disabledTableHasNoCustomTableEntries() throws IOException {
+        var config = new YamlConfiguration();
+        config.set("enchanting_table.enabled", false);
+        var exporter = exporter(config, new YamlConfiguration());
+        exporter.exportDatapack();
+        assertEquals(0, json(exporter, "data/minecraft/tags/enchantment/in_enchanting_table.json").getAsJsonArray("values").size());
+    }
+
+    @Test void automaticExportCanBeDisabled() {
+        var config = new YamlConfiguration();
+        config.set("datapack.auto-export", false);
+        var exporter = exporter(config, new YamlConfiguration());
+        exporter.exportDatapack();
+        assertFalse(exporter.getDatapackDir().exists());
+    }
+
+    @Test void unsafeFolderNamesCannotEscapePluginDirectory() {
+        for (String value : new String[]{"../outside", "..\\outside", "E:\\outside", "/absolute", "", "name\""}) {
+            var config = new YamlConfiguration();
+            config.set("datapack.folder-name", value);
+            assertThrows(IllegalArgumentException.class, () -> exporter(config, new YamlConfiguration()), value);
+        }
+    }
+
+    @Test void brokenYamlAndWriteFailureAreNotReportedAsSuccessfulExports() throws IOException {
+        Files.writeString(data.resolve("config.yml"), "bad: [unclosed");
+        assertThrows(IOException.class, () -> EnhancedEnchantBootstrap.loadConfig(data, "config.yml"));
+        Files.writeString(data.resolve("datapacks"), "blocks directory creation");
+        var exporter = exporter(new YamlConfiguration(), new YamlConfiguration());
+        assertThrows(java.io.UncheckedIOException.class, exporter::exportDatapack);
+    }
+
+    @Test void itemTagsMatchPluginApplicabilityForCrossbowsBootsAndTools() throws IOException {
+        var exporter = exporter(new YamlConfiguration(), new YamlConfiguration());
+        exporter.exportDatapack();
+        assertTrue(json(exporter, "data/enhancedenchantbook/tags/item/ranged_weapons.json").toString().contains("minecraft:crossbow"));
+        var leapingItems = json(exporter, "data/enhancedenchantbook/tags/item/leaping_armor.json").getAsJsonArray("values");
+        assertEquals(1, leapingItems.size());
+        assertEquals("#minecraft:foot_armor", leapingItems.get(0).getAsString());
+        assertEquals("#minecraft:pickaxes", json(exporter, "data/enhancedenchantbook/tags/item/smelting_tools.json").getAsJsonArray("values").get(0).getAsString());
+        assertEquals(1,json(exporter, "data/enhancedenchantbook/tags/item/smelting_tools.json").getAsJsonArray("values").size());
+        assertTrue(json(exporter, "data/enhancedenchantbook/tags/item/tools_and_weapons.json").toString().contains("#minecraft:swords"));
+        assertEquals("#enhancedenchantbook:ranged_weapons", json(exporter, "data/enhancedenchantbook/enchantment/burst.json").get("supported_items").getAsString());
+        var mowingItems=json(exporter,"data/enhancedenchantbook/tags/item/mowing_tools.json").getAsJsonArray("values");
+        assertEquals(1,mowingItems.size());assertEquals("#minecraft:hoes",mowingItems.get(0).getAsString());
+        assertEquals("#enhancedenchantbook:leaping_armor", json(exporter, "data/enhancedenchantbook/enchantment/leaping.json").get("supported_items").getAsString());
+    }
+
+    @Test void nativeConflictsAndLevelBoundsAreExported() throws IOException {
+        var enchants = new YamlConfiguration();
+        enchants.set("enchantments.agility.max-level", 0);
+        enchants.set("enchantments.burst.max-level", 1000);
+        var exporter = exporter(new YamlConfiguration(), enchants);
+        exporter.exportDatapack();
+        assertEquals(1, json(exporter, "data/enhancedenchantbook/enchantment/agility.json").get("max_level").getAsInt());
+        var burst = json(exporter, "data/enhancedenchantbook/enchantment/burst.json");
+        assertEquals(255, burst.get("max_level").getAsInt());
+        assertEquals("enhancedenchantbook:bomb_shot", burst.getAsJsonArray("exclusive_set").get(0).getAsString());
+    }
+
+    @Test void functionWeaponsAndNativeConflictsMatchTheRuntimeRules() throws IOException {
+        var registry=new EnchantmentRegistry(null); registry.registerAll();
+        var exporter=exporter(new YamlConfiguration(),new YamlConfiguration()); exporter.exportDatapack();
+        for(var enchant:registry.getAllEnchants()) {
+            var exclusive=json(exporter,"data/enhancedenchantbook/enchantment/"+enchant.getId()+".json").getAsJsonArray("exclusive_set");
+            var keys=new java.util.HashSet<String>(); exclusive.forEach(e->keys.add(e.getAsString()));
+            assertEquals(enchant.getConflicts().stream().map(c->"enhancedenchantbook:"+c).collect(java.util.stream.Collectors.toSet()),keys);
+        }
+        String function=Files.readString(exporter.getDatapackDir().toPath().resolve("data/enhancedenchantbook/function/test_all.mcfunction"));
+        assertEquals(22,function.lines().filter(s->s.startsWith("give @s bow[") || s.startsWith("give @s crossbow[")).count());
+        var pattern=java.util.regex.Pattern.compile("\"enhancedenchantbook:([a-z_]+)\":(\\d+)");
+        for(String line:function.lines().filter(s->s.startsWith("give @s ") && !s.contains("enchanted_book[")).toList()) {
+            String material=line.substring("give @s ".length()).split("[\\[ ]",2)[0];
+            var matcher=pattern.matcher(line); var found=new java.util.ArrayList<String>();
+            while(matcher.find()) {
+                var enchant=registry.getEnchant(matcher.group(1));
+                assertTrue(enchant.canEnchantMaterial(org.bukkit.Material.valueOf(material.toUpperCase())),line);
+                for(String prior:found) assertFalse(enchant.conflictsWith(registry.getEnchant(prior)),line);
+                found.add(enchant.getId());
+            }
+        }
+    }
+    @Test void upgradeArchivesOnlyRetiredManagedFilesAndRegeneratesOldDefinitions() throws IOException {
+        var exporter=exporter(new YamlConfiguration(),new YamlConfiguration()); exporter.exportDatapack();
+        Path root=exporter.getDatapackDir().toPath(), obsolete=root.resolve("data/retired_namespace/enchantment/retired.json"), custom=root.resolve("operator.json");
+        Files.createDirectories(obsolete.getParent());
+        Files.writeString(obsolete,"{}"); Files.writeString(custom,"{}");
+        Path manifest=root.resolve(".eeb-managed-files.json");
+        var list=JsonParser.parseString(Files.readString(manifest)).getAsJsonArray(); list.add("data/retired_namespace/enchantment/retired.json");
+        Files.writeString(manifest,list.toString());
+        Files.writeString(root.resolve("data/enhancedenchantbook/enchantment/smelting_touch.json"),"{}");
+        exporter.exportDatapack();
+        assertFalse(Files.exists(obsolete)); assertTrue(Files.exists(custom));
+        assertEquals("#enhancedenchantbook:smelting_tools",json(exporter,"data/enhancedenchantbook/enchantment/smelting_touch.json").get("supported_items").getAsString());
+        try(var files=Files.walk(data.resolve("datapack-backups"))) { assertEquals(1,files.filter(Files::isRegularFile).count()); }
+        exporter.exportDatapack(); assertFalse(exporter.isNewlyExported());
+    }
+    @Test void corruptManagedManifestCannotMoveFilesOutsideThePack() throws IOException {
+        var exporter=exporter(new YamlConfiguration(),new YamlConfiguration());exporter.exportDatapack();
+        Path outside=data.resolve("keep.txt");Files.writeString(outside,"operator data");
+        Files.writeString(exporter.getDatapackDir().toPath().resolve(".eeb-managed-files.json"),"[\"../../keep.txt\"]");
+        assertThrows(java.io.UncheckedIOException.class,exporter::exportDatapack);
+        assertEquals("operator data",Files.readString(outside));
+    }
+    @Test void soulboundNativeTagExactlyMatchesRuntimeEquipmentWithoutServer() throws IOException {
+        var exporter=exporter(new YamlConfiguration(),new YamlConfiguration());exporter.exportDatapack();
+        var actual=new java.util.HashSet<String>();
+        json(exporter,"data/enhancedenchantbook/tags/item/soulbound_equipment.json")
+                .getAsJsonArray("values").forEach(value->assertTrue(actual.add(value.getAsString())));
+        var enchant=new net.akabox.enhancedenchantbook.enchantment.impl.combat.SoulboundEnchant(null);
+        for(var material:org.bukkit.Material.values()) {
+            assertEquals(enchant.canEnchantMaterial(material),actual.contains("minecraft:"+material.name().toLowerCase(java.util.Locale.ROOT)),material.name());
+        }
+        var definition=json(exporter,"data/enhancedenchantbook/enchantment/soulbound.json");
+        assertEquals("#enhancedenchantbook:soulbound_equipment",definition.get("supported_items").getAsString());
+        assertEquals(definition.get("supported_items"),definition.get("primary_items"));
     }
 }

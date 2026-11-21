@@ -1,0 +1,6 @@
+[
+  {"software":"paper","version":"26.1.2","build":74,"url":"https://fill-data.papermc.io/v1/objects/1d70b1dab9cf4a6de615209a536f3a45a2186240253c428213ce2188ab95e5f7/paper-26.1.2-74.jar","sha256":"1d70b1dab9cf4a6de615209a536f3a45a2186240253c428213ce2188ab95e5f7"},
+  {"software":"paper","version":"26.2","build":133,"url":"https://fill-data.papermc.io/v1/objects/bf1dcf627364f8a631ab15250d240eb5a8e89faaac523b391e1c61367fce9ff1/paper-26.2-133.jar","sha256":"bf1dcf627364f8a631ab15250d240eb5a8e89faaac523b391e1c61367fce9ff1"},
+  {"software":"purpur","version":"26.1.2","build":2592,"url":"https://api.purpurmc.org/v2/purpur/26.1.2/2592/download","md5":"0d01a9bcabd5e32b1e5e5d48901f1f17"},
+  {"software":"purpur","version":"26.2","build":2633,"url":"https://api.purpurmc.org/v2/purpur/26.2/2633/download","md5":"3f3c933f2d518af98571c7461fa42278"}
+]

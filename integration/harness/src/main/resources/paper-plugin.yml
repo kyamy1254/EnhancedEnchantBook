@@ -1,0 +1,10 @@
+name: EEBIntegration
+version: '${project.version}'
+main: net.akabox.eebtest.IntegrationPlugin
+api-version: '26.1.2'
+dependencies:
+  server:
+    EnhancedEnchantBook:
+      load: BEFORE
+      required: true
+      join-classpath: true
