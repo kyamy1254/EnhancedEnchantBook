@@ -63,7 +63,7 @@ public class EnchantEventListener implements Listener {
     private final ProjectileDamage projectileDamage;
     private final BurstBudget burstBudget;
     private final ShieldDefense shieldDefense;
-    private final Set<Arrow> counterArrows = new HashSet<>();
+    private final Set<Projectile> counterProjectiles = new HashSet<>();
     private record PotionApplication(UUID player, PotionEffect effect) {}
     private final ScopedApplications<PotionApplication> shortenedApplications = new ScopedApplications<>();
     private record DeathReward(EntityDeathEvent event, Player killer, double healing) {}
@@ -385,33 +385,30 @@ public class EnchantEventListener implements Listener {
                         && ThreadLocalRandom.current().nextDouble() < deflection.getDeflectChance(lvl)) {
                     deflectionReady.put(player.getUniqueId(),Bukkit.getCurrentTick()+settings().getInt("enchantments.deflection.cooldown-ticks",20));
                     event.setCancelled(true);
+                    Entity shooterEntity = projectile.getShooter() instanceof Entity s && s.isValid()
+                            && s.getWorld().equals(player.getWorld()) ? s : null;
                     Vector shooterPosition = null;
-                    if (projectile.getShooter() instanceof Entity shooter && shooter.isValid()
-                            && shooter.getWorld().equals(player.getWorld()))
-                        shooterPosition = (shooter instanceof LivingEntity living
-                                ? living.getEyeLocation() : shooter.getLocation()).toVector();
+                    if (shooterEntity != null) {
+                        shooterPosition = (shooterEntity instanceof LivingEntity living
+                                ? living.getEyeLocation() : shooterEntity.getLocation()).toVector();
+                    }
                     Vector dir = CounterDirection.aim(player.getEyeLocation().toVector(), shooterPosition,
                             projectile.getVelocity(), player.getEyeLocation().getDirection());
-                    projectile.remove(); // 飛来矢を完全に消去（矢dupe防止）
+
+                    double damageCap = settings().getDouble("enchantments.deflection.counter-damage-cap-lv"+Math.min(3,lvl),3+Math.min(3,lvl));
+                    double speed = settings().getDouble("enchantments.deflection.counter-arrow-speed", 3);
+
+                    Projectile counter = DeflectionProjectiles.spawnCounter(plugin, player, projectile, dir, speed, damageCap, shooterEntity);
+                    counterProjectiles.add(counter);
+                    projectile.remove(); // 飛来投擲物を完全に消去（増殖防止）
 
                     playSound(player, player.getLocation(), Sound.ITEM_SHIELD_BLOCK, 1.0f, 1.5f);
                     spawnParticle(player.getWorld(), Particle.CRIT, player.getLocation().add(0, 1, 0), 15, 0.3, 0.3, 0.3, 0.1);
 
-                    // 反射カウンター矢の射出 (拾得不可)
-                    Arrow counterArrow = player.getWorld().spawnArrow(player.getEyeLocation().add(dir.clone().normalize()), dir, (float) settings().getDouble("enchantments.deflection.counter-arrow-speed", 3), 0.0f);
-                    counterArrow.setShooter(player);
-                    counterArrow.setCritical(false);
-                    counterArrow.setDamage(2.0);
-                    counterArrow.setMetadata("eeb_counter_damage_cap",new FixedMetadataValue(plugin,
-                            settings().getDouble("enchantments.deflection.counter-damage-cap-lv"+Math.min(3,lvl),3+Math.min(3,lvl))));
-                    counterArrow.setGravity(true);
-                    counterArrow.setPersistent(false);
-                    counterArrow.setPickupStatus(AbstractArrow.PickupStatus.DISALLOWED);
-                    counterArrows.add(counterArrow);
                     Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                        counterArrows.remove(counterArrow); counterArrow.remove();
-                    },
-                            settings().getLong("enchantments.deflection.counter-arrow-lifetime-ticks",200));
+                        counterProjectiles.remove(counter);
+                        if (counter.isValid()) counter.remove();
+                    }, settings().getLong("enchantments.deflection.counter-arrow-lifetime-ticks",200));
                     return;
                 }
             }
@@ -929,8 +926,8 @@ public class EnchantEventListener implements Listener {
         // Scheduled grants must also settle before Bukkit cancels plugin tasks.
         for (DeathReward reward : List.copyOf(pendingDeathRewards)) finishDeathReward(reward);
         for (SoulRetention retention : List.copyOf(pendingSoulRetentions)) finishSoulRetention(retention);
-        counterArrows.forEach(Arrow::remove);
-        counterArrows.clear();
+        counterProjectiles.forEach(Entity::remove);
+        counterProjectiles.clear();
         reloadRequests.clear();
         if (pickupSoundTask != null) { pickupSoundTask.cancel(); pickupSoundTask=null; }
         pendingPickupSounds.clear();
