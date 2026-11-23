@@ -6,11 +6,11 @@
 
     <groupId>net.akabox.enhancedenchantbook</groupId>
     <artifactId>EnhancedEnchantBook</artifactId>
-    <version>1.4.2</version>
+    <version>1.4.3</version>
     <packaging>jar</packaging>
 
     <name>EnhancedEnchantBook</name>
-    <description>Minecraft 26.1.2 / 26.2 強化・追加エンチャント本プラグイン (26種カスタムエンチャント)</description>
+    <description>Minecraft 26.1.2 / 26.2 強化・追加エンチャント本プラグイン (30種カスタムエンチャント)</description>
 
     <properties>
         <java.version>25</java.version>

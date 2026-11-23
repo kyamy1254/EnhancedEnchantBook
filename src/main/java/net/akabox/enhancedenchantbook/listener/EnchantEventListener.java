@@ -430,7 +430,7 @@ public class EnchantEventListener implements Listener {
                 victim.clearActiveItem();
                 victim.setCooldown(Material.SHIELD, 30);
                 playSound(victim, victim.getLocation(), Sound.ITEM_SHIELD_BREAK, 1.0f, 0.8f);
-                spawnParticle(victim.getWorld(), Particle.ITEM_CRACK, victim.getLocation().add(0, 1, 0), 10, 0.2, 0.2, 0.2, 0.05, new ItemStack(Material.SHIELD));
+                if (particles("supercharge")) spawnParticle(victim.getWorld(), Particle.CRIT, victim.getLocation().add(0, 1, 0), 15, 0.3, 0.3, 0.3, 0.1);
             }
         }
 
@@ -747,7 +747,7 @@ public class EnchantEventListener implements Listener {
                                     Vector v = scArrow.getVelocity();
                                     scArrow.setVelocity(v.add(new Vector(0, 0.05 * gravReduction, 0)));
                                     if (particles("supercharge")) {
-                                        scArrow.getWorld().spawnParticle(Particle.CRIT_MAGIC, scArrow.getLocation(), 2, 0.02, 0.02, 0.02, 0.01);
+                                        scArrow.getWorld().spawnParticle(Particle.ENCHANTED_HIT, scArrow.getLocation(), 2, 0.02, 0.02, 0.02, 0.01);
                                     }
                                 }
                             }.runTaskTimer(plugin, 1L, 1L);
@@ -760,7 +760,7 @@ public class EnchantEventListener implements Listener {
                         int extraDura = settings().getInt("enchantments.supercharge.durability-extra-lv" + activeLvl, activeLvl);
                         damageTool(player, extraDura);
                         if (sound("supercharge")) playSound(player, player.getLocation(), Sound.ENTITY_WITHER_SHOOT, 0.5f, 1.8f);
-                        if (particles("supercharge")) spawnParticle(player.getWorld(), Particle.CRIT_MAGIC, scArrow.getLocation(), 20, 0.2, 0.2, 0.2, 0.3);
+                        if (particles("supercharge")) spawnParticle(player.getWorld(), Particle.ENCHANTED_HIT, scArrow.getLocation(), 20, 0.2, 0.2, 0.2, 0.3);
                     }
                 }
             }
@@ -781,7 +781,7 @@ public class EnchantEventListener implements Listener {
                     Vector projVel = event.getProjectile().getVelocity();
                     if (multiplier > 0.01 && projVel.lengthSquared() > 1e-6) {
                         // 発射方向と逆方向に吹き飛ばす (ゼロ割防止・NaNガード)
-                        Vector recoilDir = projVel.clone().normalize().negate();
+                        Vector recoilDir = projVel.clone().normalize().multiply(-1);
                         player.setVelocity(player.getVelocity().add(recoilDir.multiply(multiplier)));
                         if (sound("recoil")) playSound(player, player.getLocation(), Sound.ENTITY_TNT_PRIMED, 0.4f, 1.5f);
                     }
