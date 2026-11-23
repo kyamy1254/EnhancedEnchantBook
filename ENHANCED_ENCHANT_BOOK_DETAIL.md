@@ -1,6 +1,6 @@
 # EnhancedEnchantBook 詳細仕様書 (ENHANCED_ENCHANT_BOOK_DETAIL)
 
-本ドキュメントは、Minecraft 1.21+ / 26.1+ (Paper / Purpur) 向け強化・追加エンチャント本プラグイン `EnhancedEnchantBook` の設計、全24種類のカスタムエンチャント、バニラエンチャント限界突破システム、金床合成ルール、データパック連携および自動認識・ホットリロード機構、コマンド・GUI、テスト仕様を網羅した詳細技術仕様書です。
+本ドキュメントは、Minecraft 1.21+ / 26.1+ (Paper / Purpur) 向け強化・追加エンチャント本プラグイン `EnhancedEnchantBook` の設計、全30種類のカスタムエンチャント、バニラエンチャント限界突破システム、金床合成ルール、データパック連携および自動認識・ホットリロード機構、コマンド・GUI、テスト仕様を網羅した詳細技術仕様書です。
 
 ---
 
@@ -9,7 +9,7 @@
 ### 1.1 背景と目的
 `RAScraftPluginPack` (RPPacks) に内包されていたカスタムエンチャントおよびデータパック生成機構を抽出し、以下の強化を施した独立単体プラグインです。
 1. **バニラエンチャントの限界突破 (Level-Breaking)**: 鋭さVI~X、効率強化VI~X、防護V~Xなど、バニラ上限を超える強化エンチャントの金床合成・表示・適用。
-2. **新規カスタムエンチャントの拡充 (全24種)**: 自動精錬、精神感応、経験値ブースト、暗視、水面歩行、魂の誓約などを追加。
+2. **新規カスタムエンチャントの拡充 (全30種)**: 自動精錬、精神感応、経験値ブースト、暗視、水面歩行、魂の誓約などを追加。
 3. **エンチャント抽出システム (Extractor)**: 装備からエンチャントを剥がして本に還元。
 4. **GUIエンチャントカタログ**: ゲーム内で全エンチャントの説明やデモ本の取得ができる直感的なUI。
 5. **最新 1.21+ / 26.1+ データパック自動出力と即時有効化**: `pack_format: 101` (`[101, 1]`) 対応。Paper の `DatapackManager` を活用した初回自動有効化およびホットリロード機構を搭載。
@@ -24,7 +24,7 @@
 
 ---
 
-## 2. 全24種 カスタムエンチャント仕様一覧
+## 2. 全30種 カスタムエンチャント仕様一覧
 
 | ID | 名称 (和名) | 英名 | 対応アイテム | 最大Lv | Tier (レア度) | 主な効果・詳細仕様 |
 | :--- | :--- | :--- | :--- | :---: | :---: | :--- |
@@ -52,6 +52,12 @@
 | `antigravity` | 反重力 | Antigravity | ブーツ | 1 | EPIC | 重力を約1/3(0.025)に低下させ、落下ダメージを完全無効化。 |
 | `anti_venom` | 毒耐性 | Anti Venom | チェストプレート | 1 | RARE | 毒・ウィザー持続80%短縮＆魔法ダメージ75%軽減 (回復効果10%低下の副作用あり)。 |
 | `night_vision` | 暗視 | Night Vision | ヘルメット | 1 | UNCOMMON | ヘルメット装備中に常時暗視効果を付与。 |
+| 	rajectory_view | 弾道予測 | Trajectory View | 弓, クロスボウ | 1 | RARE | 弓引き中・装填済みクロスボウ所持中に予測弾道をパーティクルで可視化。 |
+| homing_shot | ホーミング弾 | Homing Shot | 弓 | 3 | EPIC | チャージ中に敵をロックオンして追尾する誘導弾。被ロックオン対象へ警告通知。 |
+| executioner | 追い打ち | Executioner | 剣, 斧 | 2 | EPIC | 残りHPが一定以下の瀕死の敵（Lv1: 30%, Lv2: 40%以下）に追加ダメージ（+30%/+50%）。 |
+| supercharge | スーパーチャージ | Supercharge | 弓 | 3 | EPIC | 最大チャージ限界を超えて引き続けることで初速・貫通力を大幅向上。Lv3で盾ガードを一時無効化。 |
+| ecoil | 反動 | Recoil | 弓, クロスボウ | 3 | EPIC | 射撃時の反動で射手自身を発射方向と逆向きにノックバック。スニークで50%減衰。エリトラ空中機動可能。 |
+| levitation_arrow | 浮遊弾 | Levitation Arrow | 弓, クロスボウ | 2 | EPIC | 命中した対象に浮遊（Levitation I/II）効果を付与し、空中に浮き上がらせて拘束（3秒/5秒）。 |
 
 ---
 
@@ -165,7 +171,7 @@ sequenceDiagram
 ### 5.2 自動エクスポートされるアセット
 ワールドフォルダ配下の `datapacks/EnhancedEnchantBook/` に以下が自動出力されます：
 - `pack.mcmeta`: `pack_format: 101` (`min_format: [48, 0]`, `max_format: [105, 0]`)
-- `data/enhancedenchantbook/enchantment/*.json`: 全24種類のカスタムエンチャント定義
+- `data/enhancedenchantbook/enchantment/*.json`: 全30種類のカスタムエンチャント定義
 - `data/minecraft/tags/enchantment/in_enchanting_table.json`: エンチャント台出現タグ
 - `data/minecraft/tags/enchantment/on_traded_equipment.json`: 村人取引タグ
 - `data/minecraft/tags/enchantment/on_random_loot.json`: 構造物チェストタグ

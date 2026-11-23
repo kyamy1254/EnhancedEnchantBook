@@ -194,7 +194,9 @@ public class DatapackExporter {
             case "wide_mowing" -> "#enhancedenchantbook:mowing_tools";
             case "auto_shot" -> "#minecraft:enchantable/crossbow";
             case "homing_shot" -> "#minecraft:enchantable/bow";
-            case "trajectory_view", "burst", "bomb_shot", "poison_shot", "frozen_shot", "harpoon_shot" -> "#enhancedenchantbook:ranged_weapons";
+            case "trajectory_view", "burst", "bomb_shot", "poison_shot", "frozen_shot", "harpoon_shot",
+                     "supercharge", "recoil", "levitation_arrow" -> "#enhancedenchantbook:ranged_weapons";
+            case "executioner" -> "#enhancedenchantbook:swords_and_axes";
             case "bloodsucking" -> "#enhancedenchantbook:swords_and_axes";
             case "shield_of_thorn" -> "#enhancedenchantbook:shields";
             case "deflection", "anti_venom" -> "#minecraft:chest_armor";
@@ -310,7 +312,7 @@ public class DatapackExporter {
         sb.append("give @s firework_rocket[fireworks={flight_duration:1,explosions:[{shape:\"large_ball\",colors:[I;16711680,16753920],has_trail:true}]}] 32\n\n");
 
         // 全26種のエンチャント本
-        sb.append("# 全26種カスタムエンチャント本\n");
+        sb.append("# 全30種カスタムエンチャント本\n");
         for (CustomEnchant enchant : enchants) {
             sb.append("give @s enchanted_book[stored_enchantments={\"enhancedenchantbook:")
                     .append(enchant.getId()).append("\":")

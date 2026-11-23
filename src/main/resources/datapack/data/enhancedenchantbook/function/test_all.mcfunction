@@ -42,7 +42,7 @@ give @s spectral_arrow 16
 give @s tipped_arrow[potion_contents={potion:"minecraft:healing"}] 16
 give @s firework_rocket[fireworks={flight_duration:1,explosions:[{shape:"large_ball",colors:[I;16711680,16753920],has_trail:true}]}] 32
 
-# 全26種カスタムエンチャント本
+# 全30種カスタムエンチャント本
 give @s enchanted_book[stored_enchantments={"enhancedenchantbook:wide_mining":1}] 1
 give @s enchanted_book[stored_enchantments={"enhancedenchantbook:smelting_touch":1}] 1
 give @s enchanted_book[stored_enchantments={"enhancedenchantbook:telepathy":1}] 1
@@ -56,6 +56,7 @@ give @s enchanted_book[stored_enchantments={"enhancedenchantbook:bloodsucking":3
 give @s enchanted_book[stored_enchantments={"enhancedenchantbook:shield_of_thorn":3}] 1
 give @s enchanted_book[stored_enchantments={"enhancedenchantbook:deflection":3}] 1
 give @s enchanted_book[stored_enchantments={"enhancedenchantbook:soulbound":1}] 1
+give @s enchanted_book[stored_enchantments={"enhancedenchantbook:executioner":2}] 1
 give @s enchanted_book[stored_enchantments={"enhancedenchantbook:auto_shot":3}] 1
 give @s enchanted_book[stored_enchantments={"enhancedenchantbook:burst":3}] 1
 give @s enchanted_book[stored_enchantments={"enhancedenchantbook:bomb_shot":1}] 1
@@ -64,6 +65,9 @@ give @s enchanted_book[stored_enchantments={"enhancedenchantbook:frozen_shot":2}
 give @s enchanted_book[stored_enchantments={"enhancedenchantbook:harpoon_shot":1}] 1
 give @s enchanted_book[stored_enchantments={"enhancedenchantbook:trajectory_view":1}] 1
 give @s enchanted_book[stored_enchantments={"enhancedenchantbook:homing_shot":3}] 1
+give @s enchanted_book[stored_enchantments={"enhancedenchantbook:supercharge":3}] 1
+give @s enchanted_book[stored_enchantments={"enhancedenchantbook:recoil":3}] 1
+give @s enchanted_book[stored_enchantments={"enhancedenchantbook:levitation_arrow":2}] 1
 give @s enchanted_book[stored_enchantments={"enhancedenchantbook:agility":2}] 1
 give @s enchanted_book[stored_enchantments={"enhancedenchantbook:leaping":2}] 1
 give @s enchanted_book[stored_enchantments={"enhancedenchantbook:antigravity":1}] 1

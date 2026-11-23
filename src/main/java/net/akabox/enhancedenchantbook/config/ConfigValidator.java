@@ -18,7 +18,8 @@ public final class ConfigValidator {
                 if (!(value instanceof Number n) || !Double.isFinite(n.doubleValue())) { errors.add(key + " must be a finite number"); continue; }
                 double number = n.doubleValue();
                 double min = 0, max = 1_000_000;
-                if (key.contains("chance") || key.contains("ratio") || key.contains("reduction") || key.contains("penalty")) max = 1;
+                if ((key.contains("chance") || key.contains("ratio") || key.contains("reduction") || key.contains("penalty")) && !key.contains("duration")) max = 1;
+                if(key.contains("duration-ticks")) { min = 1; max = 12000; }
                 if(key.contains("parry-reflect-ratio")) max=4;
                 if(key.endsWith("guard-half-angle")) {min=1;max=89;}
                 if(key.endsWith("parry-window-ticks")) {min=1;max=40;}

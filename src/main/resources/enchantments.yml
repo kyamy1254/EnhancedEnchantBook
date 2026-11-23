@@ -286,3 +286,60 @@ enchantments:
     charge-gauge-active-color: RED
     charge-gauge-complete-color: GREEN # 色名または "#RRGGBB"
     charge-gauge-display-ticks: 6 # サブタイトルの残存時間、4〜100tick
+
+
+  executioner:
+    enabled: true
+    name: "追い打ち"
+    max-level: 2
+    tier: EPIC
+    threshold-lv1: 0.30
+    threshold-lv2: 0.40
+    multiplier-lv1: 1.3
+    multiplier-lv2: 1.5
+    sound: true
+    particle-effect: true
+
+  supercharge:
+    enabled: true
+    name: "スーパーチャージ"
+    max-level: 3
+    tier: EPIC
+    extra-ticks-lv1: 20
+    extra-ticks-lv2: 40
+    extra-ticks-lv3: 60
+    velocity-multiplier-lv1: 1.5
+    velocity-multiplier-lv2: 2.0
+    velocity-multiplier-lv3: 2.5
+    gravity-reduction-lv1: 0.4
+    gravity-reduction-lv2: 0.7
+    gravity-reduction-lv3: 0.9
+    shield-bypass-lv3: true
+    sound: true
+    particle-effect: true
+
+  recoil:
+    enabled: true
+    name: "反動"
+    max-level: 3
+    tier: EPIC
+    force-multiplier-lv1: 1.2
+    force-multiplier-lv2: 1.8
+    force-multiplier-lv3: 2.5
+    sneak-multiplier: 0.5
+    gliding-max-multiplier: 0.5
+    swimming-max-multiplier: 0.6
+    sound: true
+    particle-effect: true
+
+  levitation_arrow:
+    enabled: true
+    name: "浮遊弾"
+    max-level: 2
+    tier: EPIC
+    levitation-amplifier-lv1: 0
+    levitation-amplifier-lv2: 1
+    levitation-duration-ticks-lv1: 60
+    levitation-duration-ticks-lv2: 100
+    sound: true
+    particle-effect: true

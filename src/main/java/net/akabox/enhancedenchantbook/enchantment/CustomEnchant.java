@@ -183,6 +183,10 @@ public abstract class CustomEnchant {
             case "auto_shot" -> isJa ? "適用対象: クロスボウ" : "Applicable: Crossbow";
             case "homing_shot" -> isJa ? "適用対象: 弓" : "Applicable: Bow";
             case "trajectory_view", "burst", "bomb_shot", "poison_shot", "frozen_shot", "harpoon_shot" -> isJa ? "適用対象: 弓, クロスボウ" : "Applicable: Bow, Crossbow";
+            case "executioner" -> isJa ? "適用対象: 剣, 斧" : "Applicable: Sword, Axe";
+            case "supercharge" -> isJa ? "適用対象: 弓" : "Applicable: Bow";
+            case "recoil" -> isJa ? "適用対象: 弓, クロスボウ" : "Applicable: Bow, Crossbow";
+            case "levitation_arrow" -> isJa ? "適用対象: 弓, クロスボウ" : "Applicable: Bow, Crossbow";
             case "soulbound" -> isJa ? "適用対象: 道具・武器・防具（盾・エリトラ含む）" : "Applicable: Tools, Weapons and Armor (including Shields and Elytra)";
             default -> isJa ? "適用対象: 装備アイテム" : "Applicable: Equipment";
         };

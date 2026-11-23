@@ -50,6 +50,7 @@ public class EnchantmentRegistry {
         register(new ShieldOfThornEnchant(plugin));
         register(new DeflectionEnchant(plugin));
         register(new SoulboundEnchant(plugin));
+        register(new ExecutionerEnchant(plugin));
 
         // 遠隔射撃系 (Ranged Combat)
         register(new AutoShotEnchant(plugin));
@@ -60,6 +61,9 @@ public class EnchantmentRegistry {
         register(new HarpoonShotEnchant(plugin));
         register(new TrajectoryViewEnchant(plugin));
         register(new HomingShotEnchant(plugin));
+        register(new SuperchargeEnchant(plugin));
+        register(new RecoilEnchant(plugin));
+        register(new LevitationArrowEnchant(plugin));
 
         // 防具・機動力系 (Armor & Mobility)
         register(new AgilityEnchant(plugin));

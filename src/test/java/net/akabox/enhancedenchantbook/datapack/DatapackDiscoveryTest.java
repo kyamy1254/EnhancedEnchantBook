@@ -38,7 +38,7 @@ class DatapackDiscoveryTest {
                 Path folder = (Path) args[0];
                 assertTrue(Files.exists(folder.resolve("pack.mcmeta")));
                 try (var definitions = Files.list(folder.resolve("data/enhancedenchantbook/enchantment"))) {
-                    assertEquals(26, definitions.count());
+                    assertEquals(30, definitions.count());
                 }
                 assertEquals("enhanced_enchantments", args[1]);
                 ((Consumer<DatapackRegistrar.Configurer>) args[2]).accept(options);

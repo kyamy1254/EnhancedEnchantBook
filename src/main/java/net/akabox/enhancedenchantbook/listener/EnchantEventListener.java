@@ -414,6 +414,25 @@ public class EnchantEventListener implements Listener {
             }
         }
 
+        // 4.2 追い打ち (executioner) - 瀕死の敵への追加ダメージ
+        if (event.getEntity() instanceof LivingEntity target && event.getDamager() instanceof Player player) {
+            ItemStack weapon = player.getInventory().getItemInMainHand();
+            ExecutionerEnchant exec = (ExecutionerEnchant) plugin.getRegistry().getEnchant("executioner");
+            if (exec != null && exec.isEnabled()) {
+                int lvl = Math.min(2, exec.getLevel(weapon));
+                if (lvl > 0) {
+                    org.bukkit.attribute.AttributeInstance maxHpAttr = target.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH);
+                    double maxHp = maxHpAttr == null ? 20.0 : maxHpAttr.getValue();
+                    double ratio = target.getHealth() / maxHp;
+                    if (ratio <= exec.getThreshold(lvl)) {
+                        event.setDamage(event.getDamage() * exec.getDamageMultiplier(lvl));
+                        if (sound("executioner")) playSound(player, player.getLocation(), Sound.ENTITY_PLAYER_ATTACK_SWEEP, 1.0f, 0.5f);
+                        if (particles("executioner")) spawnParticle(player.getWorld(), Particle.SWEEP_ATTACK, target.getLocation().add(0, 1, 0), 1);
+                    }
+                }
+            }
+        }
+
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -677,12 +696,94 @@ public class EnchantEventListener implements Listener {
         CustomEnchant auto = plugin.getRegistry().getEnchant("auto_shot");
         if (bow.getType() == Material.CROSSBOW && auto != null && auto.isEnabled() && auto.getLevel(bow)>0)
             event.getProjectile().setMetadata("eeb_rapid_shot", new FixedMetadataValue(plugin,true));
+
+        // 5.6 スーパーチャージ (supercharge) - 弓専用オーバーチャージ強化
+        if (bow.getType() == Material.BOW && event.getProjectile() instanceof AbstractArrow scArrow) {
+            SuperchargeEnchant sc = (SuperchargeEnchant) plugin.getRegistry().getEnchant("supercharge");
+            if (sc != null && sc.isEnabled()) {
+                int lvl = Math.min(3, sc.getLevel(bow));
+                if (lvl > 0) {
+                    // getActiveItemUsedTime()は「引いたtick数」を返す（Paper API）
+                    int usedTicks = player.getActiveItemUsedTime();
+                    if (sc.isActivated(lvl, usedTicks)) {
+                        double mult = sc.getVelocityMultiplier(lvl);
+                        scArrow.setVelocity(scArrow.getVelocity().multiply(mult));
+                        // 重力軽減: Attribute.GRAVITY で矢の重力を下げる
+                        double gravReduction = sc.getGravityReduction(lvl);
+                        org.bukkit.attribute.AttributeInstance gravAttr = scArrow.getAttribute(org.bukkit.attribute.Attribute.GRAVITY);
+                        if (gravAttr != null) {
+                            double baseGrav = gravAttr.getBaseValue();
+                            gravAttr.addModifier(new org.bukkit.attribute.AttributeModifier(
+                                    new org.bukkit.NamespacedKey("eeb", "supercharge_gravity"),
+                                    -baseGrav * gravReduction,
+                                    org.bukkit.attribute.AttributeModifier.Operation.ADD_NUMBER));
+                        }
+                        // Lv3: 盾ガード無効化（FireworksRocketのisCritical相当 / Paper API: ignoreCancelled は不可のため次tick処理）
+                        if (sc.canBypassShield(lvl)) {
+                            scArrow.setMetadata("eeb_supercharge_bypass_shield", new FixedMetadataValue(plugin, true));
+                        }
+                        // 耐久追加消費
+                        int extraDura = settings().getInt("enchantments.supercharge.durability-extra-lv" + lvl, lvl);
+                        damageTool(player, extraDura);
+                        if (sound("supercharge")) playSound(player, player.getLocation(), Sound.ENTITY_WITHER_SHOOT, 0.5f, 1.8f);
+                        if (particles("supercharge")) spawnParticle(player.getWorld(), Particle.CRIT_MAGIC, scArrow.getLocation(), 20, 0.2, 0.2, 0.2, 0.3);
+                    }
+                }
+            }
+        }
+
+        // 5.7 反動 (recoil) - 射撃の逆方向に射手を吹き飛ばす
+        if (!(event.getProjectile().hasMetadata("eeb_rapid_shot"))) {
+            RecoilEnchant rc = (RecoilEnchant) plugin.getRegistry().getEnchant("recoil");
+            if (rc != null && rc.isEnabled()) {
+                int lvl = Math.min(3, rc.getLevel(bow));
+                if (lvl > 0) {
+                    double force = event.getForce(); // 0.0〜1.0
+                    double multiplier = rc.getForceMultiplier(lvl) * force;
+                    // 環境に応じた倍率上限
+                    if (player.isGliding()) multiplier = Math.min(multiplier, rc.getGlidingMaxMultiplier());
+                    else if (player.isInWaterOrRainOrBubbleColumn()) multiplier = Math.min(multiplier, rc.getSwimmingMaxMultiplier());
+                    if (player.isSneaking()) multiplier *= (1.0 - rc.getSneakMultiplier());
+                    if (multiplier > 0.01) {
+                        // 発射方向と逆方向に吹き飛ばす
+                        Vector recoilDir = event.getProjectile().getVelocity().normalize().negate();
+                        player.setVelocity(player.getVelocity().add(recoilDir.multiply(multiplier)));
+                        if (sound("recoil")) playSound(player, player.getLocation(), Sound.ENTITY_TNT_PRIMED, 0.4f, 1.5f);
+                    }
+                }
+            }
+        }
+
+        // 5.8 浮遊弾 (levitation_arrow) - 命中した敵をLevitationさせるためメタデータ付加
+        if (event.getProjectile() instanceof AbstractArrow levArrow) {
+            LevitationArrowEnchant lev = (LevitationArrowEnchant) plugin.getRegistry().getEnchant("levitation_arrow");
+            if (lev != null && lev.isEnabled()) {
+                int lvl = Math.min(2, lev.getLevel(bow));
+                if (lvl > 0) {
+                    levArrow.setMetadata("eeb_levitation_lv", new FixedMetadataValue(plugin, lvl));
+                }
+            }
+        }
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onProjectileHit(ProjectileHitEvent event) {
         Projectile proj = event.getEntity();
         frozenWater.hit(proj);
+
+        // 浮遊弾 (levitation_arrow) - 命中エンティティへLevitation付与
+        if (proj.hasMetadata("eeb_levitation_lv") && event.getHitEntity() instanceof LivingEntity hitEntity) {
+            int lvl = proj.getMetadata("eeb_levitation_lv").get(0).asInt();
+            LevitationArrowEnchant lev = (LevitationArrowEnchant) plugin.getRegistry().getEnchant("levitation_arrow");
+            if (lev != null) {
+                int amplifier = lev.getLevitationAmplifier(lvl);
+                int duration = lev.getLevitationDurationTicks(lvl);
+                hitEntity.addPotionEffect(new PotionEffect(PotionEffectType.LEVITATION, duration, amplifier, false, true, true));
+                if (sound("levitation_arrow")) hitEntity.getWorld().playSound(hitEntity.getLocation(), Sound.ENTITY_SHULKER_SHOOT, 0.8f, 1.3f);
+                if (particles("levitation_arrow")) spawnParticle(hitEntity.getWorld(), Particle.WITCH, hitEntity.getLocation().add(0, 1, 0), 10, 0.3, 0.5, 0.3, 0.1);
+            }
+            proj.removeMetadata("eeb_levitation_lv", plugin);
+        }
 
         if (proj.hasMetadata("eeb_bomb_shot")) {
             proj.removeMetadata("eeb_bomb_shot", plugin);

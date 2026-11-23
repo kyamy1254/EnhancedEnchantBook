@@ -36,7 +36,7 @@ class DatapackIntegrityTest {
         assertEquals("EnhancedEnchantBook/enhanced_enchantments", exporter.getDatapackPackName());
         assertTrue(exporter.getDatapackDir().toPath().startsWith(data));
         Path definitions = exporter.getDatapackDir().toPath().resolve("data/enhancedenchantbook/enchantment");
-        try (var paths = Files.list(definitions)) { assertEquals(26, paths.count()); }
+        try (var paths = Files.list(definitions)) { assertEquals(30, paths.count()); }
         assertFalse(Files.exists(exporter.getDatapackDir().toPath().resolve("data/rppacks/enchantment")));
         try (var paths = Files.walk(exporter.getDatapackDir().toPath())) {
             for (Path path : paths.filter(p -> p.toString().endsWith(".json")).toList()) {
@@ -72,7 +72,7 @@ class DatapackIntegrityTest {
         try(var paths=Files.walk(exporter.getDatapackDir().toPath().resolve("data"))) {
             var definitions=paths.filter(p->p.toString().contains("enchantment") && p.getFileName().toString().endsWith(".json")
                     && !p.toString().contains("tags")).toList();
-            assertEquals(26,definitions.size());
+            assertEquals(30,definitions.size());
             assertTrue(definitions.stream().allMatch(p->p.getParent().getParent().getFileName().toString().equals("enhancedenchantbook")));
         }
     }
@@ -96,7 +96,7 @@ class DatapackIntegrityTest {
         var exporter = exporter(new YamlConfiguration(), enchants);
         exporter.exportDatapack();
         var tag = json(exporter, "data/minecraft/tags/enchantment/in_enchanting_table.json").getAsJsonArray("values");
-        assertEquals(24, tag.size());
+        assertEquals(28, tag.size());
         assertFalse(tag.toString().contains("agility"));
         assertFalse(tag.toString().contains("soulbound"));
         assertNotNull(json(exporter, "data/enhancedenchantbook/enchantment/agility.json"));
