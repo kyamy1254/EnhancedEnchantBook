@@ -71,6 +71,7 @@ public class EnchantEventListener implements Listener {
     private record SoulRetention(PlayerDeathEvent event, Player player, List<ItemStack> items, boolean consume) {}
     private final Set<SoulRetention> pendingSoulRetentions = new HashSet<>();
     private final Map<UUID, Location> pendingPickupSounds = new HashMap<>();
+    private final Map<UUID, Integer> bowDrawStart = new HashMap<>();
     private org.bukkit.scheduler.BukkitTask pickupSoundTask;
     private void queuePickupSound(Player player, Location location) {
         if (!plugin.isEnabled() || !sound("telepathy")) return;
@@ -374,16 +375,25 @@ public class EnchantEventListener implements Listener {
     // =========================================================================
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
     public void onEntityDamage(EntityDamageByEntityEvent event) {
-        // 4.1 偏向 (deflection) - 飛び道具の完全無効化＆カウンター射出 (矢dupe完全防止)
+        // 4.1 偏向 (deflection) - 飛び道具の完全無効化＆カウンター射出 (盾装備時はレベルに関わらず確定反射)
         if (event.getEntity() instanceof Player player && event.getDamager() instanceof Projectile projectile) {
             ItemStack chest = player.getInventory().getChestplate();
+            ItemStack mainHand = player.getInventory().getItemInMainHand();
+            ItemStack offHand = player.getInventory().getItemInOffHand();
             DeflectionEnchant deflection = (DeflectionEnchant) plugin.getRegistry().getEnchant("deflection");
             if (deflection != null && deflection.isEnabled()) {
-                int lvl = deflection.getLevel(chest);
-                if (lvl > 0 && !projectile.hasMetadata("eeb_counter_damage_cap")
-                        && deflectionReady.getOrDefault(player.getUniqueId(),Integer.MIN_VALUE)<=Bukkit.getCurrentTick()
-                        && ThreadLocalRandom.current().nextDouble() < deflection.getDeflectChance(lvl)) {
-                    deflectionReady.put(player.getUniqueId(),Bukkit.getCurrentTick()+settings().getInt("enchantments.deflection.cooldown-ticks",20));
+                int chestLvl = deflection.getLevel(chest);
+                int shieldLvl = Math.max(
+                        mainHand.getType() == Material.SHIELD ? deflection.getLevel(mainHand) : 0,
+                        offHand.getType() == Material.SHIELD ? deflection.getLevel(offHand) : 0
+                );
+                boolean shieldDeflect = shieldLvl > 0;
+                int effectiveLvl = Math.max(chestLvl, shieldLvl);
+
+                if ((shieldDeflect || effectiveLvl > 0) && !projectile.hasMetadata("eeb_counter_damage_cap")
+                        && deflectionReady.getOrDefault(player.getUniqueId(), Integer.MIN_VALUE) <= Bukkit.getCurrentTick()
+                        && (shieldDeflect || ThreadLocalRandom.current().nextDouble() < deflection.getDeflectChance(effectiveLvl))) {
+                    deflectionReady.put(player.getUniqueId(), Bukkit.getCurrentTick() + settings().getInt("enchantments.deflection.cooldown-ticks", 20));
                     event.setCancelled(true);
                     Entity shooterEntity = projectile.getShooter() instanceof Entity s && s.isValid()
                             && s.getWorld().equals(player.getWorld()) ? s : null;
@@ -395,7 +405,7 @@ public class EnchantEventListener implements Listener {
                     Vector dir = CounterDirection.aim(player.getEyeLocation().toVector(), shooterPosition,
                             projectile.getVelocity(), player.getEyeLocation().getDirection());
 
-                    double damageCap = settings().getDouble("enchantments.deflection.counter-damage-cap-lv"+Math.min(3,lvl),3+Math.min(3,lvl));
+                    double damageCap = settings().getDouble("enchantments.deflection.counter-damage-cap-lv" + Math.min(3, effectiveLvl), 3 + Math.min(3, effectiveLvl));
                     double speed = settings().getDouble("enchantments.deflection.counter-arrow-speed", 3);
 
                     Projectile counter = DeflectionProjectiles.spawnCounter(plugin, player, projectile, dir, speed, damageCap, shooterEntity);
@@ -408,9 +418,19 @@ public class EnchantEventListener implements Listener {
                     Bukkit.getScheduler().runTaskLater(plugin, () -> {
                         counterProjectiles.remove(counter);
                         if (counter.isValid()) counter.remove();
-                    }, settings().getLong("enchantments.deflection.counter-arrow-lifetime-ticks",200));
+                    }, settings().getLong("enchantments.deflection.counter-arrow-lifetime-ticks", 200));
                     return;
                 }
+            }
+        }
+
+        // 4.3 スーパーチャージ (supercharge) - 盾ガード無効化
+        if (event.getEntity() instanceof Player victim && event.getDamager() instanceof Projectile projectile) {
+            if (projectile.hasMetadata("eeb_supercharge_bypass_shield") && victim.isBlocking()) {
+                victim.clearActiveItem();
+                victim.setCooldown(Material.SHIELD, 30);
+                playSound(victim, victim.getLocation(), Sound.ITEM_SHIELD_BREAK, 1.0f, 0.8f);
+                spawnParticle(victim.getWorld(), Particle.ITEM_CRACK, victim.getLocation().add(0, 1, 0), 10, 0.2, 0.2, 0.2, 0.05, new ItemStack(Material.SHIELD));
             }
         }
 
@@ -594,7 +614,7 @@ public class EnchantEventListener implements Listener {
         if (shotEffect.equals("poison_shot")) {
             int lvl = poison.getLevel(bow);
             if (lvl > 0 && event.getProjectile() instanceof Arrow arrow) {
-                EffectArrowAmmo.remember(arrow);
+                EffectArrowAmmo.remember(arrow, event.getConsumable());
                 arrow.addCustomEffect(new PotionEffect(PotionEffectType.POISON, 100, lvl - 1), true);
             }
         }
@@ -605,7 +625,7 @@ public class EnchantEventListener implements Listener {
             int lvl = frozen.getLevel(bow);
             if (lvl > 0 && event.getProjectile() instanceof AbstractArrow arrow) {
                 if(!keepSpecialAmmo && arrow instanceof Arrow potionArrow) {
-                    EffectArrowAmmo.remember(potionArrow);
+                    EffectArrowAmmo.remember(potionArrow, event.getConsumable());
                     potionArrow.addCustomEffect(new PotionEffect(PotionEffectType.SLOWNESS, 100, lvl - 1), true);
                 }
                 frozenWater.track(arrow, player, event);
@@ -673,17 +693,18 @@ public class EnchantEventListener implements Listener {
                         aiming.inherit(originalArrow,extra,event);
                         extra.setItemStack(originalAmmo.clone());
                         if (!keepSpecialAmmo && (shotEffect.equals("poison_shot") || shotEffect.equals("frozen_shot")))
-                            EffectArrowAmmo.remember(extra);
+                            EffectArrowAmmo.remember(extra, originalAmmo);
                         if(extra instanceof Arrow arrow) {
-                            arrow.setBasePotionType(potion);
+                            if (potion != null) arrow.setBasePotionType(potion);
                             for (PotionEffect effect : effects) arrow.addCustomEffect(effect, true);
                         }
                         if(extra instanceof SpectralArrow spectral) spectral.setGlowingTicks(glowingTicks);
                         if(shotEffect.equals("frozen_shot")) frozenWater.track(extra,player,event);
-                        // Keep vanilla's per-projectile pickup policy (for example, only the
-                        // center arrow in a multishot volley is recoverable in Survival).
-                        // Regular burst extras inherit ALLOWED and can be recovered normally.
-                        extra.setPickupStatus(originalArrow.getPickupStatus());
+                        if (originalArrow.hasMetadata("eeb_levitation_lv")) {
+                            extra.setMetadata("eeb_levitation_lv", new FixedMetadataValue(plugin, originalArrow.getMetadata("eeb_levitation_lv").get(0).asInt()));
+                        }
+                        // バーストの追加矢は回収不可 (Multishot同様、矢の錬成・無限増殖防止)
+                        extra.setPickupStatus(AbstractArrow.PickupStatus.CREATIVE_ONLY);
                         AbstractArrow projectile = shotEffect.equals("harpoon_shot")
                                 ? harpoons.replace(extra, settings().getDouble("enchantments.harpoon_shot.speed",3), event) : extra;
                         projectile.setMetadata("eeb_rapid_shot", new FixedMetadataValue(plugin,true));
@@ -703,27 +724,40 @@ public class EnchantEventListener implements Listener {
             if (sc != null && sc.isEnabled()) {
                 int lvl = Math.min(3, sc.getLevel(bow));
                 if (lvl > 0) {
-                    // getActiveItemUsedTime()は「引いたtick数」を返す（Paper API）
                     int usedTicks = player.getActiveItemUsedTime();
-                    if (sc.isActivated(lvl, usedTicks)) {
-                        double mult = sc.getVelocityMultiplier(lvl);
+                    Integer drawStart = bowDrawStart.remove(player.getUniqueId());
+                    if (drawStart != null) {
+                        usedTicks = Math.max(usedTicks, Bukkit.getCurrentTick() - drawStart);
+                    }
+                    int activeLvl = sc.getActiveLevel(lvl, usedTicks);
+                    if (activeLvl > 0) {
+                        double mult = sc.getVelocityMultiplier(activeLvl);
                         scArrow.setVelocity(scArrow.getVelocity().multiply(mult));
-                        // 重力軽減: Attribute.GRAVITY で矢の重力を下げる
-                        double gravReduction = sc.getGravityReduction(lvl);
-                        org.bukkit.attribute.AttributeInstance gravAttr = scArrow.getAttribute(org.bukkit.attribute.Attribute.GRAVITY);
-                        if (gravAttr != null) {
-                            double baseGrav = gravAttr.getBaseValue();
-                            gravAttr.addModifier(new org.bukkit.attribute.AttributeModifier(
-                                    new org.bukkit.NamespacedKey("eeb", "supercharge_gravity"),
-                                    -baseGrav * gravReduction,
-                                    org.bukkit.attribute.AttributeModifier.Operation.ADD_NUMBER));
+                        // 重力軽減: 矢の落下加速度(0.05)を毎tick相殺して直線レーザー軌道を実現
+                        double gravReduction = sc.getGravityReduction(activeLvl);
+                        if (gravReduction > 0) {
+                            new org.bukkit.scheduler.BukkitRunnable() {
+                                int ticks = 0;
+                                @Override
+                                public void run() {
+                                    if (!scArrow.isValid() || scArrow.isInBlock() || scArrow.isOnGround() || ticks++ > 120) {
+                                        cancel();
+                                        return;
+                                    }
+                                    Vector v = scArrow.getVelocity();
+                                    scArrow.setVelocity(v.add(new Vector(0, 0.05 * gravReduction, 0)));
+                                    if (particles("supercharge")) {
+                                        scArrow.getWorld().spawnParticle(Particle.CRIT_MAGIC, scArrow.getLocation(), 2, 0.02, 0.02, 0.02, 0.01);
+                                    }
+                                }
+                            }.runTaskTimer(plugin, 1L, 1L);
                         }
-                        // Lv3: 盾ガード無効化（FireworksRocketのisCritical相当 / Paper API: ignoreCancelled は不可のため次tick処理）
-                        if (sc.canBypassShield(lvl)) {
+                        // Lv3: 盾ガード無効化メタデータを付与
+                        if (sc.canBypassShield(activeLvl)) {
                             scArrow.setMetadata("eeb_supercharge_bypass_shield", new FixedMetadataValue(plugin, true));
                         }
                         // 耐久追加消費
-                        int extraDura = settings().getInt("enchantments.supercharge.durability-extra-lv" + lvl, lvl);
+                        int extraDura = settings().getInt("enchantments.supercharge.durability-extra-lv" + activeLvl, activeLvl);
                         damageTool(player, extraDura);
                         if (sound("supercharge")) playSound(player, player.getLocation(), Sound.ENTITY_WITHER_SHOOT, 0.5f, 1.8f);
                         if (particles("supercharge")) spawnParticle(player.getWorld(), Particle.CRIT_MAGIC, scArrow.getLocation(), 20, 0.2, 0.2, 0.2, 0.3);
@@ -742,11 +776,12 @@ public class EnchantEventListener implements Listener {
                     double multiplier = rc.getForceMultiplier(lvl) * force;
                     // 環境に応じた倍率上限
                     if (player.isGliding()) multiplier = Math.min(multiplier, rc.getGlidingMaxMultiplier());
-                    else if (player.isInWaterOrRainOrBubbleColumn()) multiplier = Math.min(multiplier, rc.getSwimmingMaxMultiplier());
+                    else if (player.isInWater()) multiplier = Math.min(multiplier, rc.getSwimmingMaxMultiplier());
                     if (player.isSneaking()) multiplier *= (1.0 - rc.getSneakMultiplier());
-                    if (multiplier > 0.01) {
-                        // 発射方向と逆方向に吹き飛ばす
-                        Vector recoilDir = event.getProjectile().getVelocity().normalize().negate();
+                    Vector projVel = event.getProjectile().getVelocity();
+                    if (multiplier > 0.01 && projVel.lengthSquared() > 1e-6) {
+                        // 発射方向と逆方向に吹き飛ばす (ゼロ割防止・NaNガード)
+                        Vector recoilDir = projVel.clone().normalize().negate();
                         player.setVelocity(player.getVelocity().add(recoilDir.multiply(multiplier)));
                         if (sound("recoil")) playSound(player, player.getLocation(), Sound.ENTITY_TNT_PRIMED, 0.4f, 1.5f);
                     }
@@ -771,7 +806,7 @@ public class EnchantEventListener implements Listener {
         Projectile proj = event.getEntity();
         frozenWater.hit(proj);
 
-        // 浮遊弾 (levitation_arrow) - 命中エンティティへLevitation付与
+        // 浮遊弾 (levitation_arrow) - 命中エンティティへLevitation付与（貫通対応: エンティティヒット時はメタデータを維持）
         if (proj.hasMetadata("eeb_levitation_lv") && event.getHitEntity() instanceof LivingEntity hitEntity) {
             int lvl = proj.getMetadata("eeb_levitation_lv").get(0).asInt();
             LevitationArrowEnchant lev = (LevitationArrowEnchant) plugin.getRegistry().getEnchant("levitation_arrow");
@@ -782,7 +817,14 @@ public class EnchantEventListener implements Listener {
                 if (sound("levitation_arrow")) hitEntity.getWorld().playSound(hitEntity.getLocation(), Sound.ENTITY_SHULKER_SHOOT, 0.8f, 1.3f);
                 if (particles("levitation_arrow")) spawnParticle(hitEntity.getWorld(), Particle.WITCH, hitEntity.getLocation().add(0, 1, 0), 10, 0.3, 0.5, 0.3, 0.1);
             }
+        }
+
+        // ブロック着弾時の処理（浮遊メタデータ削除および矢の変質防止復元）
+        if (event.getHitBlock() != null) {
             proj.removeMetadata("eeb_levitation_lv", plugin);
+            if (proj instanceof AbstractArrow arrow) {
+                EffectArrowAmmo.restoreGrounded(arrow);
+            }
         }
 
         if (proj.hasMetadata("eeb_bomb_shot")) {
@@ -821,7 +863,23 @@ public class EnchantEventListener implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onEffectArrowPickup(org.bukkit.event.player.PlayerPickupArrowEvent event) {
         ItemStack original = EffectArrowAmmo.original(event.getArrow());
-        if (original != null) event.getItem().setItemStack(original);
+        if (original != null) {
+            if (original.getType() == Material.ARROW) {
+                event.getItem().setItemStack(new ItemStack(Material.ARROW, 1));
+            } else {
+                event.getItem().setItemStack(original.clone());
+            }
+        } else {
+            // (効果なし)矢や通常矢への意図せぬポーション混入を修復
+            ItemStack item = event.getItem().getItemStack();
+            if (item.getType() == Material.TIPPED_ARROW && item.getItemMeta() instanceof org.bukkit.inventory.meta.PotionMeta pm) {
+                if (pm.getBasePotionType() == null && pm.getCustomEffects().isEmpty()) {
+                    event.getItem().setItemStack(new ItemStack(Material.ARROW, item.getAmount()));
+                }
+            } else if (item.getType() == Material.ARROW && item.hasItemMeta()) {
+                event.getItem().setItemStack(new ItemStack(Material.ARROW, item.getAmount()));
+            }
+        }
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -850,7 +908,18 @@ public class EnchantEventListener implements Listener {
         deflectionReady.remove(event.getPlayer().getUniqueId());burstBudget.clear(event.getPlayer());
         lastMineClicks.remove(event.getPlayer().getUniqueId());
         processingPlayers.remove(event.getPlayer().getUniqueId());
+        bowDrawStart.remove(event.getPlayer().getUniqueId());
         reloadRequests.keySet().removeIf(key->key.startsWith(event.getPlayer().getUniqueId()+":"));
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onBowDraw(PlayerInteractEvent event) {
+        if (event.getAction() == Action.RIGHT_CLICK_AIR || event.getAction() == Action.RIGHT_CLICK_BLOCK) {
+            ItemStack item = event.getItem();
+            if (item != null && item.getType() == Material.BOW) {
+                bowDrawStart.put(event.getPlayer().getUniqueId(), Bukkit.getCurrentTick());
+            }
+        }
     }
 
     /**

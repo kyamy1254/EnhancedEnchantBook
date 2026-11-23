@@ -76,13 +76,31 @@ public class SuperchargeEnchant extends CustomEnchant {
     }
 
     /**
+     * 現在のチャージtick数から、発動するスーパーチャージのレベル（1〜最大付与レベル）を返す。
+     * 未達の場合は 0 を返す。
+     *
+     * @param enchantLevel 付与されているレベル
+     * @param usedTicks 弓を引いたtick数
+     * @return 発動レベル（0=未達, 1〜3）
+     */
+    public int getActiveLevel(int enchantLevel, int usedTicks) {
+        int maxLvl = Math.max(1, Math.min(3, enchantLevel));
+        for (int l = maxLvl; l >= 1; l--) {
+            if (usedTicks >= BASE_CHARGE_TICKS + getExtraChargeTicks(l)) {
+                return l;
+            }
+        }
+        return 0;
+    }
+
+    /**
      * スーパーチャージが発動している（十分にオーバーチャージされている）かどうか。
      * @param level エンチャントレベル
      * @param usedTicks 弓を引いたtick数（getActiveItemUsedTime()の値）
      * @return 発動するかどうか
      */
     public boolean isActivated(int level, int usedTicks) {
-        return usedTicks >= BASE_CHARGE_TICKS + getExtraChargeTicks(level);
+        return getActiveLevel(level, usedTicks) > 0;
     }
 
     /**

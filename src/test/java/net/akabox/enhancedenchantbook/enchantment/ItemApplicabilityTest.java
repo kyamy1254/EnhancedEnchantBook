@@ -93,7 +93,7 @@ public class ItemApplicabilityTest {
     }
 
     @Test
-    @DisplayName("偏向 (deflection) & 毒耐性 (anti_venom): チェストプレートのみ許可")
+    @DisplayName("偏向 (deflection) & 毒耐性 (anti_venom): 適合性検証")
     public void testChestplateEnchantsApplicability() {
         DeflectionEnchant deflection = new DeflectionEnchant(null);
         AntiVenomEnchant antiVenom = new AntiVenomEnchant(null);
@@ -101,6 +101,10 @@ public class ItemApplicabilityTest {
         Material chest = Material.DIAMOND_CHESTPLATE;
         assertTrue(deflection.canEnchantMaterial(chest));
         assertTrue(antiVenom.canEnchantMaterial(chest));
+
+        // 偏向は盾にも付与可能、毒耐性は盾不可
+        assertTrue(deflection.canEnchantMaterial(Material.SHIELD));
+        assertFalse(antiVenom.canEnchantMaterial(Material.SHIELD));
 
         Material boots = Material.DIAMOND_BOOTS;
         assertFalse(deflection.canEnchantMaterial(boots));

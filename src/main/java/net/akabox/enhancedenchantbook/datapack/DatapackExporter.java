@@ -130,6 +130,7 @@ public class DatapackExporter {
         writeItemTag("mowing_tools", "#minecraft:hoes");
         writeItemTag("swords_and_axes", "#minecraft:swords", "#minecraft:axes");
         writeItemTag("shields", "minecraft:shield");
+        writeItemTag("chestplates_and_shields", "#minecraft:chest_armor", "minecraft:shield");
         writeItemTag("soulbound_equipment", java.util.Arrays.stream(Material.values())
                 .filter(SoulboundEnchant::isEquipment)
                 .map(material -> "minecraft:" + material.name().toLowerCase(Locale.ROOT))
@@ -199,7 +200,8 @@ public class DatapackExporter {
             case "executioner" -> "#enhancedenchantbook:swords_and_axes";
             case "bloodsucking" -> "#enhancedenchantbook:swords_and_axes";
             case "shield_of_thorn" -> "#enhancedenchantbook:shields";
-            case "deflection", "anti_venom" -> "#minecraft:chest_armor";
+            case "deflection" -> "#enhancedenchantbook:chestplates_and_shields";
+            case "anti_venom" -> "#minecraft:chest_armor";
             case "agility", "antigravity" -> "#minecraft:foot_armor";
             case "leaping" -> "#enhancedenchantbook:leaping_armor";
             case "night_vision" -> "#minecraft:head_armor";

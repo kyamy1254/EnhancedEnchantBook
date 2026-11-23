@@ -176,7 +176,8 @@ public abstract class CustomEnchant {
             case "wide_harvesting", "auto_plant", "wide_mowing", "wide_plowing" -> isJa ? "適用対象: クワ" : "Applicable: Hoe";
             case "bloodsucking" -> isJa ? "適用対象: 剣, 斧" : "Applicable: Sword, Axe";
             case "shield_of_thorn" -> isJa ? "適用対象: 盾" : "Applicable: Shield";
-            case "deflection", "anti_venom" -> isJa ? "適用対象: チェストプレート" : "Applicable: Chestplate";
+            case "deflection" -> isJa ? "適用対象: チェストプレート, 盾" : "Applicable: Chestplate, Shield";
+            case "anti_venom" -> isJa ? "適用対象: チェストプレート" : "Applicable: Chestplate";
             case "agility", "antigravity" -> isJa ? "適用対象: ブーツ" : "Applicable: Boots";
             case "leaping" -> isJa ? "適用対象: ブーツ" : "Applicable: Boots";
             case "night_vision" -> isJa ? "適用対象: ヘルメット" : "Applicable: Helmet";

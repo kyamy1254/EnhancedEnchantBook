@@ -39,7 +39,7 @@
 | `wide_plowing` | 耕起範囲 | Wide Plowing | クワ | 1 | COMMON | 地面を耕した際、周囲3x3範囲の土ブロックを一括で耕地に変換。 |
 | `bloodsucking` | 吸血 | Bloodsucking | 剣, 斧 | 3 | EPIC | 敵撃破時、対象の最大HPの一定割合(Lv1: 5%, Lv2: 10%, Lv3: 15%)を回復。 |
 | `shield_of_thorn` | 棘の盾 | Shield of Thorn | 盾 | 3 | RARE | 盾ガード時、正面からの近接攻撃ダメージを攻撃者に反射(Lv1: 1.0倍, Lv2: 1.5倍, Lv3: 2.0倍)。 |
-| `deflection` | 偏向 | Deflection | チェストプレート | 3 | EPIC | 飛び道具被弾時、確率(Lv1: 16%, Lv2: 32%, Lv3: 50%)で無効化＆カウンタークリティカル矢を射出(矢dupe防止)。 |
+| `deflection` | 偏向 | Deflection | チェストプレート, 盾 | 3 | EPIC | 飛び道具被弾時、無効化＆カウンター射出。盾装備時はレベルに関わらず確定(100%)で跳ね返し、チェストプレートのみ時は確率(Lv1: 10%, Lv2: 20%, Lv3: 30%)。飛来した投擲物の種別を保持して反射。 |
 | `soulbound` | 魂の誓約 | Soulbound | 全アイテム | 1 | LEGENDARY | プレイヤー死亡時にアイテムがドロップせず、インベントリにそのまま保持。 |
 | `auto_shot` | 自動装填 | Auto Shot | クロスボウ | 2 | UNCOMMON | クロスボウ発射後、インベントリから矢や花火を自動装填(Lv1: 1.0秒CD, Lv2: 0.5秒CD)。 |
 | `burst` | バースト | Burst | 弓, クロスボウ | 3 | EPIC | 射撃時に連続バースト連射 (Lv1: +1発, Lv2: +2発, Lv3: +3発)。 |
@@ -52,12 +52,12 @@
 | `antigravity` | 反重力 | Antigravity | ブーツ | 1 | EPIC | 重力を約1/3(0.025)に低下させ、落下ダメージを完全無効化。 |
 | `anti_venom` | 毒耐性 | Anti Venom | チェストプレート | 1 | RARE | 毒・ウィザー持続80%短縮＆魔法ダメージ75%軽減 (回復効果10%低下の副作用あり)。 |
 | `night_vision` | 暗視 | Night Vision | ヘルメット | 1 | UNCOMMON | ヘルメット装備中に常時暗視効果を付与。 |
-| 	rajectory_view | 弾道予測 | Trajectory View | 弓, クロスボウ | 1 | RARE | 弓引き中・装填済みクロスボウ所持中に予測弾道をパーティクルで可視化。 |
-| homing_shot | ホーミング弾 | Homing Shot | 弓 | 3 | EPIC | チャージ中に敵をロックオンして追尾する誘導弾。被ロックオン対象へ警告通知。 |
-| executioner | 追い打ち | Executioner | 剣, 斧 | 2 | EPIC | 残りHPが一定以下の瀕死の敵（Lv1: 30%, Lv2: 40%以下）に追加ダメージ（+30%/+50%）。 |
-| supercharge | スーパーチャージ | Supercharge | 弓 | 3 | EPIC | 最大チャージ限界を超えて引き続けることで初速・貫通力を大幅向上。Lv3で盾ガードを一時無効化。 |
-| ecoil | 反動 | Recoil | 弓, クロスボウ | 3 | EPIC | 射撃時の反動で射手自身を発射方向と逆向きにノックバック。スニークで50%減衰。エリトラ空中機動可能。 |
-| levitation_arrow | 浮遊弾 | Levitation Arrow | 弓, クロスボウ | 2 | EPIC | 命中した対象に浮遊（Levitation I/II）効果を付与し、空中に浮き上がらせて拘束（3秒/5秒）。 |
+| `trajectory_view` | 弾道予測 | Trajectory View | 弓, クロスボウ | 1 | RARE | 弓引き中・装填済みクロスボウ所持中に予測弾道をパーティクルで可視化。 |
+| `homing_shot` | ホーミング弾 | Homing Shot | 弓 | 3 | EPIC | チャージ中に敵をロックオンして追尾する誘導弾。被ロックオン対象へ警告通知。 |
+| `executioner` | 追い打ち | Executioner | 剣, 斧 | 2 | EPIC | 残りHPが一定以下の瀕死の敵（Lv1: 30%, Lv2: 40%以下）に追加ダメージ（+30%/+50%）。 |
+| `supercharge` | スーパーチャージ | Supercharge | 弓 | 3 | EPIC | 最大チャージ限界を超えて引き続けることで初速・貫通力を大幅向上。直線レーザー軌道。Lv3で盾ガードを一時無効化。 |
+| `recoil` | 反動 | Recoil | 弓, クロスボウ | 3 | EPIC | 射撃時の反動で射手自身を発射方向と逆向きにノックバック。スニークで50%減衰。エリトラ空中機動可能。 |
+| `levitation_arrow` | 浮遊弾 | Levitation Arrow | 弓, クロスボウ | 2 | EPIC | 命中した対象に浮遊（Levitation I/II）効果を付与し、空中に浮き上がらせて拘束（3秒/5秒）。貫通対応。 |
 
 ---
 

@@ -1,7 +1,9 @@
 package net.akabox.enhancedenchantbook.listener;
 
+import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.AbstractArrow;
+import org.bukkit.entity.Arrow;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 
@@ -11,9 +13,18 @@ public final class EffectArrowAmmo {
     private EffectArrowAmmo() {}
 
     public static void remember(AbstractArrow arrow) {
+        remember(arrow, null);
+    }
+
+    public static void remember(AbstractArrow arrow, ItemStack sourceAmmo) {
         var data = arrow.getPersistentDataContainer();
         if (!data.has(ORIGINAL, PersistentDataType.BYTE_ARRAY)) {
-            ItemStack original = arrow.getItemStack().clone();
+            ItemStack original;
+            if (sourceAmmo != null && !sourceAmmo.getType().isAir()) {
+                original = sourceAmmo.clone();
+            } else {
+                original = arrow.getItemStack().clone();
+            }
             original.setAmount(1);
             data.set(ORIGINAL, PersistentDataType.BYTE_ARRAY, original.serializeAsBytes());
         }
@@ -26,6 +37,13 @@ public final class EffectArrowAmmo {
 
     public static void restoreGrounded(AbstractArrow arrow) {
         ItemStack original = original(arrow);
-        if (original != null) arrow.setItemStack(original);
+        if (original != null) {
+            // 通常の矢だった場合、矢エンティティのポーション効果を完全にクリアして(効果なし)矢への変質を防ぐ
+            if (arrow instanceof Arrow potionArrow && original.getType() == Material.ARROW) {
+                potionArrow.clearCustomEffects();
+                potionArrow.setBasePotionType(null);
+            }
+            arrow.setItemStack(original);
+        }
     }
 }

@@ -4,24 +4,25 @@ import net.akabox.enhancedenchantbook.EnhancedEnchantBookPlugin;
 import net.akabox.enhancedenchantbook.enchantment.CustomEnchant;
 import net.akabox.enhancedenchantbook.enchantment.EnchantmentTier;
 import org.bukkit.Material;
-import org.bukkit.inventory.ItemStack;
 
 /**
- * 偏向 (deflection): チェストプレート装備時、飛び道具ダメージを確率で完全無効化＆カウンタークリティカル矢を射出
+ * 偏向 (deflection): チェストプレートまたは盾装備時、飛来する飛び道具を無効化し相手へ撃ち返す
+ * 盾に付与されている場合は、レベルに関わらず確定（100%）で跳ね返す。
  */
 public class DeflectionEnchant extends CustomEnchant {
 
     public DeflectionEnchant(EnhancedEnchantBookPlugin plugin) {
         super(plugin, "deflection", "偏向", "Deflection",
-                "チェストプレート装備時、飛来する矢や弾幕を確率(Lv1: 10%, Lv2: 20%, Lv3: 30%)で無効化し、上限4/5/6HPの反撃矢を返します。標準1秒の再発動待ちがあります。",
-                "Grants a chance to completely deflect incoming projectiles and fire a critical counter-arrow back at the shooter.",
+                "チェストプレートまたは盾装備時、飛来する矢や弾幕を無効化し相手へ反射する。盾装備時はレベルに関わらず確定（100%）で跳ね返す。",
+                "Deflects incoming projectiles back at the shooter. Guarantees 100% deflection when enchanted on a shield.",
                 3, EnchantmentTier.EPIC);
     }
 
     @Override
     public boolean canEnchantMaterial(Material material) {
         if (material == null) return false;
-        return material.name().endsWith("_CHESTPLATE");
+        String name = material.name();
+        return name.endsWith("_CHESTPLATE") || material == Material.SHIELD;
     }
 
     public double getDeflectChance(int level) {
