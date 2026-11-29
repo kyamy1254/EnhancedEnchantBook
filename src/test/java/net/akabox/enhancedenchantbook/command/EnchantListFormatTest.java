@@ -7,10 +7,12 @@ import net.akabox.enhancedenchantbook.enchantment.impl.farming.*;
 import net.akabox.enhancedenchantbook.enchantment.impl.forestry.*;
 import net.akabox.enhancedenchantbook.enchantment.impl.mining.*;
 import net.akabox.enhancedenchantbook.enchantment.impl.ranged.*;
+import net.akabox.enhancedenchantbook.gui.EnchantmentMenuGUI;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -80,5 +82,75 @@ class EnchantListFormatTest {
                 assertTrue(detail.contains(desc), "効果説明が含まれること: " + detail);
             }
         }
+    }
+
+    @Test
+    @DisplayName("GUIカテゴリフィルターが全30種のエンチャントを漏れなく分類すること")
+    void guiCategoriesCoverAllEnchantments() {
+        List<EnchantmentMenuGUI.Category> specificCategories = List.of(
+                EnchantmentMenuGUI.Category.MINING,
+                EnchantmentMenuGUI.Category.FARMING,
+                EnchantmentMenuGUI.Category.COMBAT,
+                EnchantmentMenuGUI.Category.RANGED,
+                EnchantmentMenuGUI.Category.ARMOR
+        );
+
+        for (CustomEnchant enchant : allEnchants()) {
+            assertTrue(EnchantmentMenuGUI.matchesCategory(enchant.getId(), EnchantmentMenuGUI.Category.ALL));
+            long matchCount = specificCategories.stream()
+                    .filter(cat -> EnchantmentMenuGUI.matchesCategory(enchant.getId(), cat))
+                    .count();
+            assertEquals(1, matchCount, enchant.getId() + " はいずれか1つの個別カテゴリに属すること");
+        }
+        assertTrue(EnchantmentMenuGUI.matchesCategory("executioner", EnchantmentMenuGUI.Category.COMBAT));
+        assertTrue(EnchantmentMenuGUI.matchesCategory("supercharge", EnchantmentMenuGUI.Category.RANGED));
+        assertTrue(EnchantmentMenuGUI.matchesCategory("recoil", EnchantmentMenuGUI.Category.RANGED));
+        assertTrue(EnchantmentMenuGUI.matchesCategory("levitation_arrow", EnchantmentMenuGUI.Category.RANGED));
+    }
+
+    @Test
+    @DisplayName("/eeb list のページ分割・カテゴリ絞り込み・不正引数処理とTAB補完が動作すること")
+    void listSupportsPaginationCategoriesAndValidation() {
+        List<CustomEnchant> all = allEnchants();
+
+        // デフォルト（1ページ目: 8種×2行 + フッター = 17行）
+        List<String> page1 = EnhancedEnchantCommand.buildEnchantListLines(all, null, "ja");
+        assertNotNull(page1);
+        assertEquals(17, page1.size());
+        assertTrue(page1.getLast().contains("1") && page1.getLast().contains("4"));
+
+        // 4ページ目（30 - 24 = 6種×2行 + フッター = 13行）＆範囲外ページのクランプ
+        List<String> page4 = EnhancedEnchantCommand.buildEnchantListLines(all, "4", "ja");
+        List<String> page99 = EnhancedEnchantCommand.buildEnchantListLines(all, "99", "ja");
+        assertEquals(13, page4.size());
+        assertEquals(page4, page99);
+
+        // "all" 指定時は全30種×2行 = 60行
+        List<String> full = EnhancedEnchantCommand.buildEnchantListLines(all, "all", "en");
+        assertNotNull(full);
+        assertEquals(60, full.size());
+
+        // カテゴリ絞り込み ("combat": 5種×2行 + フッター = 11行, "ranged": 11種×2行 + フッター = 23行)
+        List<String> combat = EnhancedEnchantCommand.buildEnchantListLines(all, "combat", "ja");
+        assertEquals(11, combat.size());
+        assertTrue(combat.stream().anyMatch(l -> l.contains("(executioner)")));
+
+        List<String> ranged = EnhancedEnchantCommand.buildEnchantListLines(all, "ranged", "en");
+        assertEquals(23, ranged.size());
+        assertTrue(ranged.stream().anyMatch(l -> l.contains("(supercharge)")));
+
+        // 不正引数時は null（usage 表示用）
+        assertNull(EnhancedEnchantCommand.buildEnchantListLines(all, "unknown", "ja"));
+        assertNull(EnhancedEnchantCommand.buildEnchantListLines(all, "0", "ja"));
+
+        // TAB補完で list の引数候補が返ること
+        List<String> suggestions = CommandSuggestions.suggest(
+                new String[]{"list", ""},
+                perm -> Set.of("enhancedenchantbook.use").contains(perm),
+                true,
+                java.util.Map::of,
+                List::of
+        );
+        assertTrue(suggestions.containsAll(List.of("all", "mining", "farming", "combat", "ranged", "armor", "1", "2", "3", "4")));
     }
 }

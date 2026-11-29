@@ -194,9 +194,9 @@ public class DatapackExporter {
             case "wide_harvesting", "auto_plant", "wide_plowing" -> "#minecraft:hoes";
             case "wide_mowing" -> "#enhancedenchantbook:mowing_tools";
             case "auto_shot" -> "#minecraft:enchantable/crossbow";
-            case "homing_shot" -> "#minecraft:enchantable/bow";
+            case "homing_shot", "supercharge" -> "#minecraft:enchantable/bow";
             case "trajectory_view", "burst", "bomb_shot", "poison_shot", "frozen_shot", "harpoon_shot",
-                     "supercharge", "recoil", "levitation_arrow" -> "#enhancedenchantbook:ranged_weapons";
+                     "recoil", "levitation_arrow" -> "#enhancedenchantbook:ranged_weapons";
             case "executioner" -> "#enhancedenchantbook:swords_and_axes";
             case "bloodsucking" -> "#enhancedenchantbook:swords_and_axes";
             case "shield_of_thorn" -> "#enhancedenchantbook:shields";
@@ -285,8 +285,8 @@ public class DatapackExporter {
         sb.append("give @s diamond_shovel[enchantments={\"enhancedenchantbook:wide_mining\":1,\"enhancedenchantbook:telepathy\":1}] 1\n");
         sb.append("give @s diamond_axe[enchantments={\"enhancedenchantbook:lumberjack\":1,\"enhancedenchantbook:telepathy\":1}] 1\n");
         sb.append("give @s diamond_hoe[enchantments={\"enhancedenchantbook:wide_harvesting\":1,\"enhancedenchantbook:auto_plant\":1,\"enhancedenchantbook:wide_mowing\":1,\"enhancedenchantbook:wide_plowing\":1}] 1\n");
-        sb.append("give @s netherite_sword[enchantments={\"enhancedenchantbook:bloodsucking\":3,\"enhancedenchantbook:telepathy\":1,\"enhancedenchantbook:experience_boost\":3}] 1\n");
-        sb.append("give @s shield[enchantments={\"enhancedenchantbook:shield_of_thorn\":3}] 1\n");
+        sb.append("give @s netherite_sword[enchantments={\"enhancedenchantbook:bloodsucking\":3,\"enhancedenchantbook:executioner\":2,\"enhancedenchantbook:telepathy\":1,\"enhancedenchantbook:experience_boost\":3}] 1\n");
+        sb.append("give @s shield[enchantments={\"enhancedenchantbook:shield_of_thorn\":3,\"enhancedenchantbook:deflection\":3}] 1\n");
         sb.append("give @s netherite_chestplate[enchantments={\"enhancedenchantbook:deflection\":3,\"enhancedenchantbook:anti_venom\":1,\"enhancedenchantbook:soulbound\":1}] 1\n");
         for(var weapon:TestKitLayout.ranged()) {
             var levels=new java.util.TreeMap<String,Integer>();

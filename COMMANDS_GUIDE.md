@@ -8,7 +8,7 @@
 |---|---|---|
 | `/eeb` / `/eeb help` | 利用できる操作があること | 許可された操作を役割別に案内 |
 | `/eeb menu` | `enhancedenchantbook.gui` | カタログ閲覧。プレイヤーのみ |
-| `/eeb list` | `enhancedenchantbook.use` | 有効なエンチャント一覧 |
+| `/eeb list [category|page]` | `enhancedenchantbook.use` | 有効なエンチャント一覧（適用対象・効果説明付き。ページ番号または `all`/`mining`/`farming`/`combat`/`ranged`/`armor` で絞り込み可能） |
 | `/eeb extract` | `enhancedenchantbook.extract` | メインハンドから本へ抽出。プレイヤーのみ |
 
 カタログは、一般参加者には閲覧専用と表示します。本をクリックして取得するには、別途管理者権限が必要です。

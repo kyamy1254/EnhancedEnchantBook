@@ -46,6 +46,11 @@ public final class TestKitLayout {
         for(int level=1;level<=3;level++)
             result.add(new Weapon(Material.BOW,"ホーミング弾 Lv"+level,Map.of("homing_shot",level),Map.of()));
         result.add(new Weapon(Material.BOW,"ホーミング弾 + バースト",Map.of("homing_shot",3,"burst",3),Map.of()));
+        result.add(new Weapon(Material.BOW,"スーパーチャージ Lv3",Map.of("supercharge",3),Map.of()));
+        result.add(new Weapon(Material.BOW,"反動 Lv3",Map.of("recoil",3),Map.of()));
+        result.add(new Weapon(Material.CROSSBOW,"反動 + 自動装填",Map.of("auto_shot",3,"recoil",3),Map.of()));
+        result.add(new Weapon(Material.BOW,"浮遊弾 Lv2",Map.of("levitation_arrow",2),Map.of()));
+        result.add(new Weapon(Material.CROSSBOW,"浮遊弾 + 自動装填",Map.of("auto_shot",3,"levitation_arrow",2),Map.of()));
         return List.copyOf(result);
     }
 }

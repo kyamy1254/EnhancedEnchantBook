@@ -18,9 +18,10 @@ public final class CommandPolicy {
     }
     public record Route(Scope scope, List<String> arguments) {}
     public static final List<String> CATEGORIES = List.of("all", "mining", "forestry", "farming", "combat", "ranged", "armor", "books");
+    public static final List<String> LIST_CATEGORIES = List.of("all", "mining", "farming", "combat", "ranged", "armor");
     private static final List<Entry> ENTRIES = List.of(
             new Entry("menu",Scope.USER,"enhancedenchantbook.gui",true,"menu",0,0),
-            new Entry("list",Scope.USER,"enhancedenchantbook.use",false,"list",0,0),
+            new Entry("list",Scope.USER,"enhancedenchantbook.use",false,"list [category|page]",0,1),
             new Entry("extract",Scope.USER,"enhancedenchantbook.extract",true,"extract",0,0),
             new Entry("book",Scope.ADMIN,"enhancedenchantbook.admin",true,"book <enchant> [level]",1,2),
             new Entry("give",Scope.ADMIN,"enhancedenchantbook.admin",false,"give <player> <enchant> [level]",2,3),

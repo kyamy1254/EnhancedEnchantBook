@@ -104,11 +104,14 @@ public class SuperchargeEnchant extends CustomEnchant {
     }
 
     /**
-     * スニーク時の盾ガード無効化（Lv3のみ）かどうか。
+     * 盾ガード無効化（Lv3かつ設定有効時）かどうか。
      * @param level エンチャントレベル
-     * @return Lv3以上で true
+     * @return 盾ガード無効化が有効なら true
      */
     public boolean canBypassShield(int level) {
-        return level >= 3;
+        if (level < 3) return false;
+        if (plugin == null || plugin.getConfigManager() == null) return true;
+        return plugin.getConfigManager().getEnchantmentsConfig()
+                .getBoolean("enchantments.supercharge.shield-bypass-lv3", true);
     }
 }

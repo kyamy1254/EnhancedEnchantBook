@@ -314,6 +314,9 @@ enchantments:
     gravity-reduction-lv1: 0.4
     gravity-reduction-lv2: 0.7
     gravity-reduction-lv3: 0.9
+    durability-extra-lv1: 1
+    durability-extra-lv2: 2
+    durability-extra-lv3: 3
     shield-bypass-lv3: true
     sound: true
     particle-effect: true
@@ -326,7 +329,7 @@ enchantments:
     force-multiplier-lv1: 1.2
     force-multiplier-lv2: 1.8
     force-multiplier-lv3: 2.5
-    sneak-multiplier: 0.5
+    sneak-multiplier: 0.5 # 旧仕様互換用（現在はスニーク時に相手吹き飛ばしへ変更）
     target-knockback-multiplier: 1.0
     target-upward-boost: 0.35
     gliding-max-multiplier: 0.5

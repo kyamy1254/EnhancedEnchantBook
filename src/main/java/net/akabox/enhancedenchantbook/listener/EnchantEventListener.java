@@ -375,28 +375,43 @@ public class EnchantEventListener implements Listener {
     // =========================================================================
     // 4. 近接戦闘・防御 (bloodsucking, shield_of_thorn, deflection, soulbound)
     // =========================================================================
+    /** 盾ガード偏向向けに、飛来投擲物が防御者の正面（半角80度以内）から来ているか判定する。 */
+    static boolean isFrontalProjectile(double defenderYawDegrees, Vector defenderPos, Vector projectilePos) {
+        double yaw = Math.toRadians(defenderYawDegrees);
+        Vector facing = new Vector(-Math.sin(yaw), 0, Math.cos(yaw));
+        Vector delta = projectilePos.clone().subtract(defenderPos).setY(0);
+        return delta.lengthSquared() <= 1e-8 || facing.dot(delta.normalize()) >= Math.cos(Math.toRadians(80));
+    }
+
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
     public void onEntityDamage(EntityDamageByEntityEvent event) {
-        // 4.1 偏向 (deflection) - 飛び道具の完全無効化＆カウンター射出 (盾装備時はレベルに関わらず確定反射)
+        // 4.1 偏向 (deflection) - 飛び道具の完全無効化＆カウンター射出 (盾正面ガード時は確定反射＆耐久1消費)
         if (event.getEntity() instanceof Player player && event.getDamager() instanceof Projectile projectile) {
             ItemStack chest = player.getInventory().getChestplate();
-            ItemStack mainHand = player.getInventory().getItemInMainHand();
-            ItemStack offHand = player.getInventory().getItemInOffHand();
             DeflectionEnchant deflection = (DeflectionEnchant) plugin.getRegistry().getEnchant("deflection");
             if (deflection != null && deflection.isEnabled()) {
                 int chestLvl = deflection.getLevel(chest);
-                int shieldLvl = Math.max(
-                        mainHand.getType() == Material.SHIELD ? deflection.getLevel(mainHand) : 0,
-                        offHand.getType() == Material.SHIELD ? deflection.getLevel(offHand) : 0
-                );
+                boolean blockingWithShield = player.isHandRaised() && player.isBlocking()
+                        && !player.hasCooldown(Material.SHIELD)
+                        && player.getActiveItem().getType() == Material.SHIELD;
+                EquipmentSlot shieldHand = blockingWithShield ? player.getActiveItemHand() : null;
+                int shieldLvl = (blockingWithShield && isFrontalProjectile(
+                        player.getLocation().getYaw(),
+                        player.getLocation().toVector(),
+                        projectile.getLocation().toVector()))
+                        ? deflection.getLevel(player.getActiveItem())
+                        : 0;
                 boolean shieldDeflect = shieldLvl > 0;
-                int effectiveLvl = Math.max(chestLvl, shieldLvl);
+                int effectiveLvl = shieldDeflect ? Math.max(chestLvl, shieldLvl) : chestLvl;
 
                 if ((shieldDeflect || effectiveLvl > 0) && !projectile.hasMetadata("eeb_counter_damage_cap")
                         && deflectionReady.getOrDefault(player.getUniqueId(), Integer.MIN_VALUE) <= Bukkit.getCurrentTick()
                         && (shieldDeflect || ThreadLocalRandom.current().nextDouble() < deflection.getDeflectChance(effectiveLvl))) {
                     deflectionReady.put(player.getUniqueId(), Bukkit.getCurrentTick() + settings().getInt("enchantments.deflection.cooldown-ticks", 20));
                     event.setCancelled(true);
+                    if (shieldDeflect) {
+                        damageTool(player, shieldHand, 1);
+                    }
                     Entity shooterEntity = projectile.getShooter() instanceof Entity s && s.isValid()
                             && s.getWorld().equals(player.getWorld()) ? s : null;
                     Vector shooterPosition = null;
@@ -805,7 +820,7 @@ public class EnchantEventListener implements Listener {
                         }
                         // 耐久追加消費
                         int extraDura = settings().getInt("enchantments.supercharge.durability-extra-lv" + activeLvl, activeLvl);
-                        damageTool(player, extraDura);
+                        damageTool(player, event.getHand(), extraDura);
                         if (sound("supercharge")) playSound(player, player.getLocation(), Sound.ENTITY_WITHER_SHOOT, 0.5f, 1.8f);
                         if (particles("supercharge")) spawnParticle(player.getWorld(), Particle.ENCHANTED_HIT, scArrow.getLocation(), 20, 0.2, 0.2, 0.2, 0.3);
                     }
@@ -1463,10 +1478,16 @@ public class EnchantEventListener implements Listener {
         else world.spawnParticle(particle, location, count, args[0], args[1], args[2], args.length > 3 ? args[3] : 0);
     }
     private void damageTool(Player player, int amount) {
+        damageTool(player, EquipmentSlot.HAND, amount);
+    }
+    private void damageTool(Player player, EquipmentSlot slot, int amount) {
         if (amount <= 0 || player.getGameMode() == GameMode.CREATIVE) return;
-        ItemStack held = player.getInventory().getItemInMainHand();
+        EquipmentSlot targetSlot = slot == EquipmentSlot.OFF_HAND ? EquipmentSlot.OFF_HAND : EquipmentSlot.HAND;
+        ItemStack held = targetSlot == EquipmentSlot.OFF_HAND
+                ? player.getInventory().getItemInOffHand()
+                : player.getInventory().getItemInMainHand();
         if (held.getType().isAir()) return;
-        player.damageItemStack(EquipmentSlot.HAND, amount); // Native damage and break events on the actual held slot.
+        player.damageItemStack(targetSlot, amount); // Native damage and break events on the actual held slot.
     }
     private boolean consumeToolDurability(Player player, ItemStack tool) {
         String id = ToolIdentity.identify(tool);

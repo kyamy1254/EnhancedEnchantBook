@@ -145,6 +145,8 @@ class DatapackIntegrityTest {
         assertEquals(1,json(exporter, "data/enhancedenchantbook/tags/item/smelting_tools.json").getAsJsonArray("values").size());
         assertTrue(json(exporter, "data/enhancedenchantbook/tags/item/tools_and_weapons.json").toString().contains("#minecraft:swords"));
         assertEquals("#enhancedenchantbook:ranged_weapons", json(exporter, "data/enhancedenchantbook/enchantment/burst.json").get("supported_items").getAsString());
+        assertEquals("#minecraft:enchantable/bow", json(exporter, "data/enhancedenchantbook/enchantment/supercharge.json").get("supported_items").getAsString());
+        assertEquals("#enhancedenchantbook:chestplates_and_shields", json(exporter, "data/enhancedenchantbook/enchantment/deflection.json").get("supported_items").getAsString());
         var mowingItems=json(exporter,"data/enhancedenchantbook/tags/item/mowing_tools.json").getAsJsonArray("values");
         assertEquals(1,mowingItems.size());assertEquals("#minecraft:hoes",mowingItems.get(0).getAsString());
         assertEquals("#enhancedenchantbook:leaping_armor", json(exporter, "data/enhancedenchantbook/enchantment/leaping.json").get("supported_items").getAsString());
@@ -171,7 +173,7 @@ class DatapackIntegrityTest {
             assertEquals(enchant.getConflicts().stream().map(c->"enhancedenchantbook:"+c).collect(java.util.stream.Collectors.toSet()),keys);
         }
         String function=Files.readString(exporter.getDatapackDir().toPath().resolve("data/enhancedenchantbook/function/test_all.mcfunction"));
-        assertEquals(22,function.lines().filter(s->s.startsWith("give @s bow[") || s.startsWith("give @s crossbow[")).count());
+        assertEquals(27,function.lines().filter(s->s.startsWith("give @s bow[") || s.startsWith("give @s crossbow[")).count());
         var pattern=java.util.regex.Pattern.compile("\"enhancedenchantbook:([a-z_]+)\":(\\d+)");
         for(String line:function.lines().filter(s->s.startsWith("give @s ") && !s.contains("enchanted_book[")).toList()) {
             String material=line.substring("give @s ".length()).split("[\\[ ]",2)[0];

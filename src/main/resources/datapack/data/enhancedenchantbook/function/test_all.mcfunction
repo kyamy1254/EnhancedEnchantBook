@@ -9,8 +9,8 @@ give @s diamond_pickaxe[enchantments={"enhancedenchantbook:wide_mining":1,"enhan
 give @s diamond_shovel[enchantments={"enhancedenchantbook:wide_mining":1,"enhancedenchantbook:telepathy":1}] 1
 give @s diamond_axe[enchantments={"enhancedenchantbook:lumberjack":1,"enhancedenchantbook:telepathy":1}] 1
 give @s diamond_hoe[enchantments={"enhancedenchantbook:wide_harvesting":1,"enhancedenchantbook:auto_plant":1,"enhancedenchantbook:wide_mowing":1,"enhancedenchantbook:wide_plowing":1}] 1
-give @s netherite_sword[enchantments={"enhancedenchantbook:bloodsucking":3,"enhancedenchantbook:telepathy":1,"enhancedenchantbook:experience_boost":3}] 1
-give @s shield[enchantments={"enhancedenchantbook:shield_of_thorn":3}] 1
+give @s netherite_sword[enchantments={"enhancedenchantbook:bloodsucking":3,"enhancedenchantbook:executioner":2,"enhancedenchantbook:telepathy":1,"enhancedenchantbook:experience_boost":3}] 1
+give @s shield[enchantments={"enhancedenchantbook:shield_of_thorn":3,"enhancedenchantbook:deflection":3}] 1
 give @s netherite_chestplate[enchantments={"enhancedenchantbook:deflection":3,"enhancedenchantbook:anti_venom":1,"enhancedenchantbook:soulbound":1}] 1
 give @s bow[custom_name={text:"[EEB検証] 比較用: 通常弓"}] 1
 give @s crossbow[custom_name={text:"[EEB検証] 比較用: 通常クロスボウ"}] 1
@@ -34,6 +34,11 @@ give @s bow[custom_name={text:"[EEB検証] ホーミング弾 Lv1"},enchantments
 give @s bow[custom_name={text:"[EEB検証] ホーミング弾 Lv2"},enchantments={"enhancedenchantbook:homing_shot":2}] 1
 give @s bow[custom_name={text:"[EEB検証] ホーミング弾 Lv3"},enchantments={"enhancedenchantbook:homing_shot":3}] 1
 give @s bow[custom_name={text:"[EEB検証] ホーミング弾 + バースト"},enchantments={"enhancedenchantbook:burst":3,"enhancedenchantbook:homing_shot":3}] 1
+give @s bow[custom_name={text:"[EEB検証] スーパーチャージ Lv3"},enchantments={"enhancedenchantbook:supercharge":3}] 1
+give @s bow[custom_name={text:"[EEB検証] 反動 Lv3"},enchantments={"enhancedenchantbook:recoil":3}] 1
+give @s crossbow[custom_name={text:"[EEB検証] 反動 + 自動装填"},enchantments={"enhancedenchantbook:auto_shot":3,"enhancedenchantbook:recoil":3}] 1
+give @s bow[custom_name={text:"[EEB検証] 浮遊弾 Lv2"},enchantments={"enhancedenchantbook:levitation_arrow":2}] 1
+give @s crossbow[custom_name={text:"[EEB検証] 浮遊弾 + 自動装填"},enchantments={"enhancedenchantbook:auto_shot":3,"enhancedenchantbook:levitation_arrow":2}] 1
 give @s netherite_helmet[enchantments={"enhancedenchantbook:night_vision":1}] 1
 give @s netherite_leggings 1
 give @s netherite_boots[enchantments={"enhancedenchantbook:agility":2,"enhancedenchantbook:leaping":2,"enhancedenchantbook:antigravity":1}] 1

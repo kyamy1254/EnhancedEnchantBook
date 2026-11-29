@@ -16,14 +16,14 @@ class RangedConflictsTest {
         for(String a:List.of("poison_shot","frozen_shot","harpoon_shot","homing_shot")) assertFalse(registry.getEnchant("burst").conflictsWith(registry.getEnchant(a)));
     }
     @Test void testWeaponsAreApplicableNonConflictingAndCoverEveryRangedEffect() {
-        var registry=registry(); var weapons=TestKitLayout.ranged(); assertEquals(22,weapons.size());
+        var registry=registry(); var weapons=TestKitLayout.ranged(); assertEquals(27,weapons.size());
         for(var weapon:weapons) for(var entry:weapon.custom().entrySet()) {
             var enchant=registry.getEnchant(entry.getKey()); assertTrue(enchant.canEnchantMaterial(weapon.material()));
             assertTrue(entry.getValue()<=enchant.getMaxLevel());
             for(String other:weapon.custom().keySet()) if(!other.equals(entry.getKey()))
                 assertFalse(enchant.conflictsWith(registry.getEnchant(other)),weapon.name());
         }
-        for(String id:List.of("auto_shot","burst","bomb_shot","poison_shot","frozen_shot","harpoon_shot","homing_shot"))
+        for(String id:List.of("auto_shot","burst","bomb_shot","poison_shot","frozen_shot","harpoon_shot","homing_shot","supercharge","recoil","levitation_arrow"))
             assertTrue(weapons.stream().anyMatch(w->w.custom().containsKey(id)));
         assertEquals(2,weapons.stream().filter(w->w.custom().isEmpty()).count());
     }

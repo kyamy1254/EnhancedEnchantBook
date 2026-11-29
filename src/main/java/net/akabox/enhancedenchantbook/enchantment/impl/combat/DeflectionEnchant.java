@@ -13,8 +13,8 @@ public class DeflectionEnchant extends CustomEnchant {
 
     public DeflectionEnchant(EnhancedEnchantBookPlugin plugin) {
         super(plugin, "deflection", "偏向", "Deflection",
-                "チェストプレートまたは盾装備時、飛来する矢や弾幕を無効化し相手へ反射する。盾装備時はレベルに関わらず確定（100%）で跳ね返す。",
-                "Deflects incoming projectiles back at the shooter. Guarantees 100% deflection when enchanted on a shield.",
+                "チェストプレートまたは盾装備時、飛来する矢や弾幕を無効化し相手へ反射する。盾で正面ガード中はレベルに関わらず確定（100%）で跳ね返す。",
+                "Deflects incoming projectiles back at the shooter. Guarantees 100% deflection while blocking incoming frontal projectiles with an enchanted shield.",
                 3, EnchantmentTier.EPIC);
     }
 

@@ -51,23 +51,78 @@ public class EnhancedEnchantCommand implements CommandExecutor, TabCompleter, io
         if (entry.playerOnly() && !(sender instanceof Player)) { MessageUtils.sendMessage(plugin,sender,"only-player"); return true; }
         String scopedLabel=label+(route.scope()==null ? "" : " "+route.scope().name().toLowerCase(Locale.ROOT));
         if (!entry.accepts(args.length-1)) { usage(sender,scopedLabel,entry); return true; }
-        if (entry.scope()==CommandPolicy.Scope.USER) executeUser(sender,entry.name());
+        if (entry.scope()==CommandPolicy.Scope.USER) executeUser(sender,scopedLabel,entry,args);
         else executeAdmin(sender,scopedLabel,entry,args);
         return true;
     }
-    private void executeUser(CommandSender sender,String sub) {
-        switch(sub) {
+    private void executeUser(CommandSender sender,String scopedLabel,CommandPolicy.Entry entry,String[] args) {
+        switch(entry.name()) {
             case "menu" -> plugin.getMenuGUI().open((Player)sender,EnchantmentMenuGUI.Category.ALL,1);
             case "extract" -> plugin.getExtractor().extract((Player)sender);
             case "list" -> {
-                List<String> lines=new ArrayList<>();
                 String language=plugin.getConfigManager().getLanguage();
-                for (CustomEnchant enchant:plugin.getRegistry().getEnabledEnchants())
-                    lines.addAll(formatEnchantListEntry(enchant,language));
+                String filterArg=args.length>=2 ? args[1] : null;
+                List<String> lines=buildEnchantListLines(plugin.getRegistry().getEnabledEnchants(),filterArg,language);
+                if(lines==null) { usage(sender,scopedLabel,entry); return; }
                 if(lines.isEmpty()) lines.add(plugin.getConfigManager().getMessage("command-list-empty"));
                 MessageUtils.sendPanel(plugin,sender,"command-list-title",lines);
             }
         }
+    }
+
+    static List<String> buildEnchantListLines(Collection<CustomEnchant> enabled,String filterArg,String language) {
+        List<CustomEnchant> all=new ArrayList<>(enabled);
+        boolean isJa="ja".equalsIgnoreCase(language);
+        if(filterArg!=null) {
+            String normalized=CommandPolicy.normalize(filterArg);
+            if(normalized.equals("all")) {
+                List<String> lines=new ArrayList<>();
+                for(CustomEnchant enchant:all) lines.addAll(formatEnchantListEntry(enchant,language));
+                return lines;
+            }
+            EnchantmentMenuGUI.Category category=switch(normalized) {
+                case "mining" -> EnchantmentMenuGUI.Category.MINING;
+                case "farming" -> EnchantmentMenuGUI.Category.FARMING;
+                case "combat" -> EnchantmentMenuGUI.Category.COMBAT;
+                case "ranged" -> EnchantmentMenuGUI.Category.RANGED;
+                case "armor" -> EnchantmentMenuGUI.Category.ARMOR;
+                default -> null;
+            };
+            if(category!=null) {
+                List<CustomEnchant> matched=all.stream()
+                        .filter(e->EnchantmentMenuGUI.matchesCategory(e.getId(),category))
+                        .toList();
+                if(matched.isEmpty()) return new ArrayList<>();
+                List<String> lines=new ArrayList<>();
+                for(CustomEnchant enchant:matched) lines.addAll(formatEnchantListEntry(enchant,language));
+                lines.add(isJa
+                        ? "&7カテゴリ: &e"+normalized+" &8("+matched.size()+"種) &8| &f/eeb list <ページ|カテゴリ>"
+                        : "&7Category: &e"+normalized+" &8("+matched.size()+") &8| &f/eeb list <page|category>");
+                return lines;
+            }
+            int parsedPage;
+            try { parsedPage=Integer.parseInt(filterArg); }
+            catch(NumberFormatException ex) { return null; }
+            if(parsedPage<=0) return null;
+            return paginateEnchantList(all,parsedPage,language);
+        }
+        return paginateEnchantList(all,1,language);
+    }
+
+    private static List<String> paginateEnchantList(List<CustomEnchant> all,int requestedPage,String language) {
+        if(all.isEmpty()) return new ArrayList<>();
+        final int pageSize=8;
+        int maxPages=Math.max(1,(all.size()+pageSize-1)/pageSize);
+        int page=Math.max(1,Math.min(maxPages,requestedPage));
+        int from=(page-1)*pageSize;
+        int to=Math.min(all.size(),from+pageSize);
+        List<String> lines=new ArrayList<>();
+        for(int i=from;i<to;i++) lines.addAll(formatEnchantListEntry(all.get(i),language));
+        boolean isJa="ja".equalsIgnoreCase(language);
+        lines.add(isJa
+                ? "&7ページ &e"+page+"&7/&e"+maxPages+" &8| &f/eeb list <ページ|カテゴリ> &8(all, mining, farming, combat, ranged, armor)"
+                : "&7Page &e"+page+"&7/&e"+maxPages+" &8| &f/eeb list <page|category> &8(all, mining, farming, combat, ranged, armor)");
+        return lines;
     }
 
     static List<String> formatEnchantListEntry(CustomEnchant enchant,String language) {
@@ -209,12 +264,14 @@ public class EnhancedEnchantCommand implements CommandExecutor, TabCompleter, io
         if (giveAll || category.equals("combat")) {
             ItemStack sword = new ItemStack(Material.NETHERITE_SWORD);
             applyEnchantSafely(sword, "bloodsucking", 3);
+            applyEnchantSafely(sword, "executioner", 2);
             applyEnchantSafely(sword, "telepathy", 1);
             applyEnchantSafely(sword, "experience_boost", 3);
             items.add(sword);
 
             ItemStack shield = new ItemStack(Material.SHIELD);
             applyEnchantSafely(shield, "shield_of_thorn", 3);
+            applyEnchantSafely(shield, "deflection", 3);
             items.add(shield);
 
             ItemStack chest = new ItemStack(Material.NETHERITE_CHESTPLATE);
