@@ -26,7 +26,7 @@ def download(server):
     def valid(): return dest.exists() and hashlib.new(algo,dest.read_bytes()).hexdigest()==server[algo]
     if not valid():
         print('Downloading '+filename, flush=True)
-        request=urllib.request.Request(server['url'], headers={'User-Agent':'EnhancedEnchantBook-Integration/1.4.3 (+https://papermc.io)'})
+        request=urllib.request.Request(server['url'], headers={'User-Agent':'EnhancedEnchantBook-Integration/1.5.0 (+https://papermc.io)'})
         with urllib.request.urlopen(request,timeout=120) as response, dest.open('wb') as file:
             shutil.copyfileobj(response,file)
         if not valid(): raise RuntimeError('Server checksum mismatch: '+filename)
@@ -37,8 +37,8 @@ if args.prepare_only:
     print('Preparation complete; no servers started and no EULA accepted.',flush=True)
     sys.exit(0)
 if not args.accept_eula: parser.error('Server execution requires the operator to accept the Minecraft EULA and pass --accept-eula.')
-plugin=HERE.parent/'target/EnhancedEnchantBook-1.4.3.jar'
-harness=HERE/'harness/target/EEBIntegration-1.4.3.jar'
+plugin=HERE.parent/'target/EnhancedEnchantBook-1.5.0.jar'
+harness=HERE/'harness/target/EEBIntegration-1.5.0.jar'
 if not plugin.exists() or not harness.exists(): parser.error('Build the main plugin and integration/harness first.')
 
 def run_server(folder, version, port, attempt):

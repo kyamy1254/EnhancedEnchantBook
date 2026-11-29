@@ -385,6 +385,33 @@ public class EnchantEventListener implements Listener {
         return delta.lengthSquared() <= 1e-8 || facing.dot(delta.normalize()) >= Math.cos(Math.toRadians(80));
     }
 
+    /**
+     * スーパーチャージ矢が盾ガードに命中した際の処理。
+     * Lv3盾無効化時は盾を解除し、矢が跳ね返って無重力浮遊しないよう速度を0にして即消滅させる。
+     * Lv1/Lv2等でも盾ガード時は重力軽減メタデータを解除して無重力跳ね返りを防止する。
+     * @return 盾を無効化した場合 true
+     */
+    static boolean handleSuperchargeShieldHit(Player victim, Projectile projectile, org.bukkit.plugin.Plugin owner) {
+        if (victim == null || projectile == null || !victim.isBlocking()) {
+            return false;
+        }
+        if (projectile.hasMetadata("eeb_supercharge_bypass_shield")) {
+            victim.clearActiveItem();
+            victim.setCooldown(Material.SHIELD, 30);
+            if (owner != null) {
+                projectile.removeMetadata("eeb_supercharge_bypass_shield", owner);
+                projectile.removeMetadata("eeb_supercharge_flight", owner);
+            }
+            projectile.setVelocity(new Vector(0, 0, 0));
+            projectile.remove();
+            return true;
+        }
+        if (projectile.hasMetadata("eeb_supercharge_flight") && owner != null) {
+            projectile.removeMetadata("eeb_supercharge_flight", owner);
+        }
+        return false;
+    }
+
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
     public void onEntityDamage(EntityDamageByEntityEvent event) {
         // 4.1 偏向 (deflection) - 飛び道具の完全無効化＆カウンター射出 (盾正面ガード時は確定反射＆耐久1消費)
@@ -445,9 +472,7 @@ public class EnchantEventListener implements Listener {
 
         // 4.3 スーパーチャージ (supercharge) - 盾ガード無効化
         if (event.getEntity() instanceof Player victim && event.getDamager() instanceof Projectile projectile) {
-            if (projectile.hasMetadata("eeb_supercharge_bypass_shield") && victim.isBlocking()) {
-                victim.clearActiveItem();
-                victim.setCooldown(Material.SHIELD, 30);
+            if (handleSuperchargeShieldHit(victim, projectile, plugin)) {
                 playSound(victim, victim.getLocation(), Sound.ITEM_SHIELD_BREAK, 1.0f, 0.8f);
                 if (particles("supercharge")) spawnParticle(victim.getWorld(), Particle.CRIT, victim.getLocation().add(0, 1, 0), 15, 0.3, 0.3, 0.3, 0.1);
             }
@@ -800,11 +825,13 @@ public class EnchantEventListener implements Listener {
                         // 重力軽減: 矢の落下加速度(0.05)を毎tick相殺して直線レーザー軌道を実現
                         double gravReduction = sc.getGravityReduction(activeLvl);
                         if (gravReduction > 0) {
+                            scArrow.setMetadata("eeb_supercharge_flight", new FixedMetadataValue(plugin, true));
                             new org.bukkit.scheduler.BukkitRunnable() {
                                 int ticks = 0;
                                 @Override
                                 public void run() {
-                                    if (!scArrow.isValid() || scArrow.isInBlock() || scArrow.isOnGround() || ticks++ > 120) {
+                                    if (!scArrow.isValid() || scArrow.isDead() || scArrow.isInBlock() || scArrow.isOnGround()
+                                            || !scArrow.hasMetadata("eeb_supercharge_flight") || ticks++ > 120) {
                                         cancel();
                                         return;
                                     }
@@ -893,6 +920,8 @@ public class EnchantEventListener implements Listener {
         if (event.getHitBlock() != null) {
             proj.removeMetadata("eeb_levitation_lv", plugin);
             proj.removeMetadata("eeb_recoil_knockback", plugin);
+            proj.removeMetadata("eeb_supercharge_flight", plugin);
+            proj.removeMetadata("eeb_supercharge_bypass_shield", plugin);
             if (proj instanceof AbstractArrow arrow) {
                 EffectArrowAmmo.restoreGrounded(arrow);
             }

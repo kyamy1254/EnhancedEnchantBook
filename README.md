@@ -1,14 +1,14 @@
-# EnhancedEnchantBook 1.4.3
+# EnhancedEnchantBook 1.5.0
 
 エンチャント台の候補許可率を、希少度・付与Lv・通常の限界突破の種類に応じて低減します。バースト・ホーミングなどの高レベルをさらに希少にし、出し入れでの再抽選防止と表示・結果の一致を維持します。
 
-[更新内容](RELEASE_1.4.3.md)・[台の抽選確率と設定](ENCHANTING_TABLE_BALANCE.md)・[確認手順](TESTKIT_GUIDE.md)。1.4.0の戦闘調整と司書の値上げは[バランス資料](balance/README.md)にあります。このPCでサーバーは起動していません。
+[更新内容](RELEASE_1.5.0.md)・[台の抽選確率と設定](ENCHANTING_TABLE_BALANCE.md)・[確認手順](TESTKIT_GUIDE.md)。1.4.0の戦闘調整と司書の値上げは[バランス資料](balance/README.md)にあります。このPCでサーバーは起動していません。
 
 Paper / Purpur **26.1.2・26.2**、Java **25**向けのエンチャント本プラグインです。カスタム31種、金床合成・抽出、カタログ、エンチャント台、戦利品、司書取引を提供します。
 
 ## 導入と更新
 
-1. サーバーを停止し、pluginsの旧JARを `EnhancedEnchantBook-1.4.3.jar` に交換します。
+1. サーバーを停止し、pluginsの旧JARを `EnhancedEnchantBook-1.5.0.jar` に交換します。
 2. 通常起動します。bootstrapでMinecraftのレジストリー構築前にパックを生成・有効化します。
 3. `/eeb admin datapack status` と [TESTKIT_GUIDE.md](TESTKIT_GUIDE.md) で確認します。
 
