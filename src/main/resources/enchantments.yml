@@ -363,6 +363,7 @@ enchantments:
     failure-cooldown-ticks: 10
     fall-damage-protection-seconds: 15
     durability-cost: 4
+    tool-protection: true
     pull-base-speed: 3.0
     pull-distance-factor: 0.2
     pull-max-distance-speed: 5.0

@@ -27,6 +27,16 @@ public class EnchantExtractor {
         this.plugin = plugin;
     }
 
+    /** 抽出するエンチャント数に応じた必要本数を返す。 */
+    public static int requiredBooks(int enchantCount) {
+        return Math.max(1, enchantCount);
+    }
+
+    /** 抽出後に空のエンチャント本が残らないよう通常の本へ変換すべきか判定する。 */
+    public static boolean shouldConvertSourceToPlainBook(Material sourceType) {
+        return sourceType == Material.ENCHANTED_BOOK;
+    }
+
     /**
      * メインハンドの装備からオフハンドの本へエンチャントを抽出
      */
@@ -54,8 +64,18 @@ public class EnchantExtractor {
                 ? stored.getStoredEnchants() : mainHand.getEnchantments());
         vanillaEnchants.keySet().removeIf(enchant -> plugin.getRegistry().getEnchant(enchant.getKey()) != null);
 
-        if (customEnchants.isEmpty() && vanillaEnchants.isEmpty()) {
+        int enchantCount = customEnchants.size() + vanillaEnchants.size();
+        if (enchantCount == 0) {
             MessageUtils.sendMessage(plugin, player, "extract-no-enchants");
+            return false;
+        }
+
+        int neededBooks = requiredBooks(enchantCount);
+        boolean creative = player.getGameMode() == org.bukkit.GameMode.CREATIVE;
+        if (!creative && offHand.getAmount() < neededBooks) {
+            Map<String, String> placeholders = new HashMap<>();
+            placeholders.put("count", String.valueOf(neededBooks));
+            MessageUtils.sendMessage(plugin, player, "extract-not-enough-books", placeholders);
             return false;
         }
 
@@ -67,18 +87,21 @@ public class EnchantExtractor {
 
         int requiredCost = Math.max(1, totalLevels * costPerLevel);
 
-        if (player.getGameMode() != org.bukkit.GameMode.CREATIVE && player.getLevel() < requiredCost) {
+        if (!creative && player.getLevel() < requiredCost) {
             Map<String, String> placeholders = new HashMap<>();
             placeholders.put("cost", String.valueOf(requiredCost));
             MessageUtils.sendMessage(plugin, player, "extract-not-enough-exp", placeholders);
             return false;
         }
 
-        // オフハンドの本を1つ消費
-        if (offHand.getAmount() > 1) {
-            offHand.setAmount(offHand.getAmount() - 1);
-        } else {
-            player.getInventory().setItemInOffHand(null);
+        // オフハンドの空白本を必要冊数分消費（クリエイティブ以外）
+        if (!creative) {
+            int remaining = offHand.getAmount() - neededBooks;
+            if (remaining > 0) {
+                offHand.setAmount(remaining);
+            } else {
+                player.getInventory().setItemInOffHand(null);
+            }
         }
 
         // エンチャント本の生成
@@ -108,10 +131,12 @@ public class EnchantExtractor {
 
         if (!plugin.getConfigManager().getConfig().getBoolean("extractor.preserve-item", true)) {
             player.getInventory().setItemInMainHand(null);
+        } else if (shouldConvertSourceToPlainBook(mainHand.getType())) {
+            player.getInventory().setItemInMainHand(new ItemStack(Material.BOOK, Math.max(1, mainHand.getAmount())));
         }
 
         // 経験値消費
-        if (player.getGameMode() != org.bukkit.GameMode.CREATIVE) {
+        if (!creative) {
             player.setLevel(player.getLevel() - requiredCost);
         }
 

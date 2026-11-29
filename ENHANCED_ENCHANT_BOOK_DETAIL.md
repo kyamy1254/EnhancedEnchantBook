@@ -146,32 +146,27 @@ flowchart TD
 ## 5. データパック自動出力と即時有効化機構 (Datapack Manager)
 
 ### 5.1 データパック初回認識・自動有効化フロー
-Minecraft 1.21 では、サーバー起動時のデータパックスキャン完了後にプラグインが読み込まれるため、初生成されたデータパックフォルダが `Disabled` 状態のままとなり、初回起動時にカスタムエンチャントが適用されないという問題がありました。
+Minecraft 1.21+ / 26.1+ では、サーバー起動時のデータパックスキャン完了後に通常のプラグイン有効化が走るため、`onEnable()` から生成しても初回起動時にデータパックのエンチャント登録が間に合いません。
 
-本プラグインでは、Paper 26.1+ の `DatapackManager` API を活用してこの問題を根本解決しています。
+本プラグインでは Paper Bootstrap（`EnhancedEnchantBootstrap`）と `DatapackRegistrar` を活用し、サーバーのレジストリー構築前にデータパック生成・認識・自動有効化（`autoEnableOnServerStart(true)`）を完了させています。
 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant Server as Minecraft Server (Paper)
-    participant Plugin as EnhancedEnchantBook
+    participant Server as Minecraft Server (Paper Bootstrap)
+    participant Boot as EnhancedEnchantBootstrap
     participant DP as DatapackExporter
-    participant DPM as Paper DatapackManager
+    participant Reg as DatapackRegistrar
 
-    Server->>Plugin: onEnable()
-    Plugin->>DP: exportAll() (JSONファイル生成)
-    Plugin->>DP: syncAndEnableDatapack()
-    DP->>DPM: refreshPacks() (新規フォルダ検知)
-    DP->>DPM: pack.setEnabled(true) (有効化)
-    alt 初回生成または更新時
-        Plugin->>Server: Bukkit.reloadData() (非同期スケジュール)
-        Server-->>Plugin: データパック・タグ・ファンクション即時再同期完了
-    end
+    Server->>Boot: bootstrap(BootstrapContext)
+    Boot->>DP: exportDatapack() (設定読込・JSON生成)
+    Boot->>Reg: discoverPack(..., autoEnableOnServerStart=true)
+    Server-->>Server: 組み込み/カスタムエンチャントをレジストリーへ統合登録
 ```
 
 ### 5.2 自動エクスポートされるアセット
-ワールドフォルダ配下の `datapacks/EnhancedEnchantBook/` に以下が自動出力されます：
-- `pack.mcmeta`: `pack_format: 101` (`min_format: [48, 0]`, `max_format: [105, 0]`)
+`plugins/EnhancedEnchantBook/datapacks/enhanced_enchantments/`（パックID: `EnhancedEnchantBook/enhanced_enchantments`）に以下が自動出力されます：
+- `pack.mcmeta`: `pack_format: 101` (`min_format: [101, 0]`, `max_format: [107, 1]`)
 - `data/enhancedenchantbook/enchantment/*.json`: 全31種類のカスタムエンチャント定義
 - `data/minecraft/tags/enchantment/in_enchanting_table.json`: エンチャント台出現タグ
 - `data/minecraft/tags/enchantment/on_traded_equipment.json`: 村人取引タグ
@@ -187,14 +182,14 @@ IDE環境およびCI/CDでの高速・安定したテスト実行を保証する
 - **`canEnchantMaterial(Material)` の導入**:
   - 全ての `CustomEnchant` 実装において、`ItemStack` を介さず `Material` 単体で適用可否を判定可能。
 - **テストスイート (`src/test/java`)**:
-  - `WideMiningFaceTest`: 床（UP/DOWN）、東西壁（EAST/WEST）、南北壁（NORTH/SOUTH）の採掘面判定と3x3ブロック座標生成ロジックの完全検証（6テスト）。
-  - `CustomEnchantRegistryTest`: 全24種類のエンチャント登録、ID一意性、初期化状態の検証（5テスト）。
-  - `ItemApplicabilityTest`: ツルハシ、シャベル、斧、クワ、剣、弓、クロスボウ、防具（頭・胴・脚・足）への適用ルールの検証（12テスト）。
-  - `DatapackIntegrityTest`: `pack.mcmeta` および `test_all.mcfunction` の生成・書式整合性検証（2テスト）。
-  - `RomanNumeralsTest`: ローマ数字変換ロジックの検証（2テスト）。
+  - `CustomEnchantRegistryTest` / `RegistryNamespaceTest`: 全31種類のカスタムエンチャント登録、ID一意性、`EnchantmentMetadata` との網羅一致、名前空間検証。
+  - `GrapplerPhysicsTest` / `RangedConflictsTest` / `DeflectionShieldTest`: グラップラーの引き寄せ物理・インジケーター色・低耐久保護、カスタム⇔バニラ排他、スーパーチャージ盾無効化時の矢消滅検証。
+  - `ItemApplicabilityTest` / `EnchantListFormatTest` / `EnchantExtractorTest`: アイテム適合性、`/eeb list`・`/eeb admin enchant` 競合チェック、エンチャント抽出ロジックの検証。
+  - `DatapackIntegrityTest` / `DatapackDiscoveryTest`: `pack.mcmeta`、全31種JSON定義、`exclusive_set`、および `test_all.mcfunction` の生成・整合性検証。
+  - `WideMiningFaceTest` / `RomanNumeralsTest`: 採掘面判定、3x3ブロック座標生成、ローマ数字変換ロジックの検証。
 - **実行コマンド**:
   ```powershell
-  ./mvnw.cmd test
+  .\mvnw.cmd clean package
   ```
 
 ### 6.2 ゲーム内テスト環境

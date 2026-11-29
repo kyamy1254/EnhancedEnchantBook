@@ -2,6 +2,8 @@ package net.akabox.enhancedenchantbook.gui;
 
 import net.akabox.enhancedenchantbook.EnhancedEnchantBookPlugin;
 import net.akabox.enhancedenchantbook.enchantment.CustomEnchant;
+import net.akabox.enhancedenchantbook.enchantment.EnchantmentCategory;
+import net.akabox.enhancedenchantbook.enchantment.EnchantmentMetadata;
 import net.akabox.enhancedenchantbook.util.ItemBuilder;
 import net.akabox.enhancedenchantbook.util.MessageUtils;
 import org.bukkit.Bukkit;
@@ -169,21 +171,16 @@ public class EnchantmentMenuGUI implements Listener {
     /** 指定エンチャントIDがカタログ/一覧カテゴリに属するか判定する。 */
     public static boolean matchesCategory(String id, Category category) {
         if (id == null || category == null) return false;
+        if (category == Category.ALL) return true;
+        EnchantmentCategory metaCategory = EnchantmentMetadata.categoryOf(id);
+        if (metaCategory == null) return false;
         return switch (category) {
             case ALL -> true;
-            case MINING -> id.equals("wide_mining") || id.equals("smelting_touch")
-                    || id.equals("telepathy") || id.equals("experience_boost") || id.equals("lumberjack");
-            case FARMING -> id.equals("wide_harvesting") || id.equals("auto_plant")
-                    || id.equals("wide_mowing") || id.equals("wide_plowing");
-            case COMBAT -> id.equals("bloodsucking") || id.equals("shield_of_thorn")
-                    || id.equals("deflection") || id.equals("soulbound") || id.equals("executioner");
-            case RANGED -> id.equals("auto_shot") || id.equals("burst") || id.equals("bomb_shot")
-                    || id.equals("poison_shot") || id.equals("frozen_shot") || id.equals("harpoon_shot")
-                    || id.equals("trajectory_view") || id.equals("homing_shot")
-                    || id.equals("supercharge") || id.equals("recoil") || id.equals("levitation_arrow")
-                    || id.equals("grappler");
-            case ARMOR -> id.equals("agility") || id.equals("leaping") || id.equals("antigravity")
-                    || id.equals("anti_venom") || id.equals("night_vision");
+            case MINING -> metaCategory == EnchantmentCategory.MINING;
+            case FARMING -> metaCategory == EnchantmentCategory.FARMING;
+            case COMBAT -> metaCategory == EnchantmentCategory.COMBAT;
+            case RANGED -> metaCategory == EnchantmentCategory.RANGED;
+            case ARMOR -> metaCategory == EnchantmentCategory.ARMOR;
         };
     }
 

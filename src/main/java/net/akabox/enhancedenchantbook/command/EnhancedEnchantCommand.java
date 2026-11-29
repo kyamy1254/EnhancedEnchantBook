@@ -134,6 +134,22 @@ public class EnhancedEnchantCommand implements CommandExecutor, TabCompleter, io
         String detail="&7  └ "+enchant.getDescription(language);
         return List.of(header,detail);
     }
+
+    /** 既存のカスタムエンチャントおよびバニラエンチャントと競合するか判定する。 */
+    static boolean hasConflict(CustomEnchant candidate, Collection<CustomEnchant> existingCustom,
+                               Collection<org.bukkit.enchantments.Enchantment> existingVanilla) {
+        return hasConflictKeys(candidate, existingCustom,
+                existingVanilla.stream().map(org.bukkit.Keyed::getKey).toList());
+    }
+
+    /** 既存のカスタムエンチャントおよびバニラエンチャントキーと競合するか判定する。 */
+    static boolean hasConflictKeys(CustomEnchant candidate, Collection<CustomEnchant> existingCustom,
+                                   Collection<org.bukkit.NamespacedKey> existingVanillaKeys) {
+        if (existingCustom.stream().anyMatch(candidate::conflictsWith)) {
+            return true;
+        }
+        return existingVanillaKeys.stream().anyMatch(candidate::conflictsWithVanillaKey);
+    }
     private void executeAdmin(CommandSender sender,String label,CommandPolicy.Entry entry,String[] args) {
         switch(entry.name()) {
             case "reload" -> {
@@ -162,7 +178,7 @@ public class EnhancedEnchantCommand implements CommandExecutor, TabCompleter, io
                     if(!enchant.canEnchantItem(hand)) {
                         MessageUtils.sendMessage(plugin,sender,"command-incompatible-item",Map.of("target",CustomEnchant.getTargetItemDescription(enchant.getId(),plugin.getConfigManager().getLanguage()))); return;
                     }
-                    if(plugin.getRegistry().getEnchantsOnItem(hand).keySet().stream().anyMatch(enchant::conflictsWith)) {
+                    if(hasConflict(enchant,plugin.getRegistry().getEnchantsOnItem(hand).keySet(),hand.getEnchantments().keySet())) {
                         MessageUtils.sendMessage(plugin,sender,"command-conflicting-enchantment"); return;
                     }
                     enchant.applyToItem(hand,level);

@@ -2,7 +2,7 @@ package net.akabox.enhancedenchantbook.listener;
 
 import net.akabox.enhancedenchantbook.EnhancedEnchantBookPlugin;
 import net.akabox.enhancedenchantbook.enchantment.impl.ranged.GrapplerEnchant;
-import net.akabox.enhancedenchantbook.util.ToolIdentity;
+import net.akabox.enhancedenchantbook.util.MessageUtils;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.title.Title;
@@ -33,6 +33,7 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.CrossbowMeta;
+import org.bukkit.inventory.meta.Damageable;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.RayTraceResult;
@@ -66,17 +67,13 @@ public final class GrapplerController implements Listener {
     private static final class Session {
         final Arrow arrow;
         final int level;
-        final EquipmentSlot hand;
-        final String toolId;
         BukkitTask trailTask;
         BukkitTask timeoutTask;
         Location lastTrailLoc;
 
-        Session(Arrow arrow, int level, EquipmentSlot hand, String toolId, Location startLoc) {
+        Session(Arrow arrow, int level, Location startLoc) {
             this.arrow = arrow;
             this.level = level;
-            this.hand = hand;
-            this.toolId = toolId;
             this.lastTrailLoc = startLoc;
         }
     }
@@ -122,7 +119,44 @@ public final class GrapplerController implements Listener {
         return null;
     }
 
-    /** 2tickごとに所持者の射程内/外/クールダウン状態をサブタイトルで表示する。 */
+    /** 射程・クールダウン・矢装填状態からサブタイトルインジケーターの色を決定する。 */
+    public static NamedTextColor resolveIndicatorColor(boolean onCooldown, boolean inRange, boolean loadedWithArrow) {
+        if (onCooldown) {
+            return NamedTextColor.GRAY;
+        }
+        if (!inRange) {
+            return NamedTextColor.RED;
+        }
+        return loadedWithArrow ? NamedTextColor.GREEN : NamedTextColor.YELLOW;
+    }
+
+    /** クロスボウに矢（通常矢・光の矢・効果付き矢）が装填されているか判定する。 */
+    static boolean isLoadedWithArrow(ItemStack item) {
+        if (item == null || item.getType() != Material.CROSSBOW || !(item.getItemMeta() instanceof CrossbowMeta meta)) {
+            return false;
+        }
+        if (!meta.hasChargedProjectiles()) {
+            return false;
+        }
+        return meta.getChargedProjectiles().stream().anyMatch(
+                p -> p != null && (p.getType() == Material.ARROW
+                        || p.getType() == Material.SPECTRAL_ARROW
+                        || p.getType() == Material.TIPPED_ARROW));
+    }
+
+    /** 発射時の耐久消費によりクロスボウが破損する状態か判定する。 */
+    static boolean wouldBreakTool(ItemStack item, int cost) {
+        if (item == null || cost <= 0 || !item.hasItemMeta()) {
+            return false;
+        }
+        if (!(item.getItemMeta() instanceof Damageable damage) || damage.isUnbreakable()) {
+            return false;
+        }
+        int max = damage.hasMaxDamage() ? damage.getMaxDamage() : item.getType().getMaxDurability();
+        return max > 0 && damage.getDamage() + cost >= max;
+    }
+
+    /** 2tickごとに所持者のクールダウン・射程・装填状態をサブタイトルで表示する。 */
     private void tickIndicator() {
         indicatorTicks++;
         GrapplerEnchant grappler = getEnchant();
@@ -140,18 +174,16 @@ public final class GrapplerController implements Listener {
                 continue;
             }
 
-            NamedTextColor color;
-            if (isOnCooldown(player, now)) {
-                color = NamedTextColor.GRAY;
-            } else {
+            boolean onCooldown = isOnCooldown(player, now);
+            boolean inRange = false;
+            if (!onCooldown) {
                 double range = grappler.getMaxRange(held.level());
                 Location eye = player.getEyeLocation();
                 RayTraceResult ray = player.getWorld().rayTraceBlocks(
                         eye, eye.getDirection(), range, FluidCollisionMode.NEVER, true);
-                color = (ray != null && ray.getHitBlock() != null)
-                        ? NamedTextColor.GREEN
-                        : NamedTextColor.RED;
+                inRange = ray != null && ray.getHitBlock() != null;
             }
+            NamedTextColor color = resolveIndicatorColor(onCooldown, inRange, isLoadedWithArrow(held.item()));
 
             NamedTextColor prev = indicatorColors.get(player.getUniqueId());
             if (prev != color || indicatorTicks % 10 == 0) {
@@ -231,16 +263,8 @@ public final class GrapplerController implements Listener {
         if (level <= 0) {
             return;
         }
-        if (!(item.getItemMeta() instanceof CrossbowMeta meta) || !meta.hasChargedProjectiles()) {
-            // 未装填時は通常の装填・高速装填・自動装填へ委ねる
-            return;
-        }
-        boolean hasArrow = meta.getChargedProjectiles().stream().anyMatch(
-                p -> p != null && (p.getType() == Material.ARROW
-                        || p.getType() == Material.SPECTRAL_ARROW
-                        || p.getType() == Material.TIPPED_ARROW));
-        if (!hasArrow) {
-            // 花火ロケット等が装填されている場合は通常発射を妨げない
+        if (!(item.getItemMeta() instanceof CrossbowMeta meta) || !isLoadedWithArrow(item)) {
+            // 未装填または花火装填時は通常の装填・発射処理へ委ねる
             return;
         }
 
@@ -264,14 +288,26 @@ public final class GrapplerController implements Listener {
             return;
         }
 
-        String toolId = ToolIdentity.identify(item);
-        // 装填済みの矢を1射分消費する
+        int durabilityCost = grappler.getDurabilityCost();
+        if (player.getGameMode() != GameMode.CREATIVE && grappler.isToolProtectionEnabled()
+                && wouldBreakTool(item, durabilityCost)) {
+            MessageUtils.sendMessage(plugin, player, "grappler-protection");
+            if (soundsEnabled()) {
+                player.playSound(player.getLocation(), Sound.BLOCK_ANVIL_LAND, 0.4f, 1.5f);
+            }
+            return;
+        }
+
+        // 装填済みの矢を1射分消費し、発射時に耐久値を消費する
         meta.setChargedProjectiles(null);
         item.setItemMeta(meta);
         if (hand == EquipmentSlot.OFF_HAND) {
             player.getInventory().setItemInOffHand(item);
         } else {
             player.getInventory().setItemInMainHand(item);
+        }
+        if (player.getGameMode() != GameMode.CREATIVE && durabilityCost > 0) {
+            player.damageItemStack(hand, durabilityCost);
         }
 
         Arrow arrow = player.launchProjectile(Arrow.class);
@@ -291,7 +327,7 @@ public final class GrapplerController implements Listener {
         }
         applyCooldown(player, grappler.getCooldownTicks());
 
-        Session session = new Session(arrow, level, hand, toolId, arrow.getLocation().clone());
+        Session session = new Session(arrow, level, arrow.getLocation().clone());
         activeSessions.put(uuid, session);
 
         session.trailTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
@@ -378,6 +414,10 @@ public final class GrapplerController implements Listener {
             return;
         }
 
+        // 騎乗中は乗物に引き寄せが阻まれるため自動で降車させる
+        if (player.isInsideVehicle()) {
+            player.leaveVehicle();
+        }
         boolean airborne = !player.isOnGround();
         player.setVelocity(impulse);
         player.setFallDistance(0.0f);
@@ -397,18 +437,6 @@ public final class GrapplerController implements Listener {
         }
         if (soundsEnabled()) {
             player.playSound(player.getLocation(), Sound.ITEM_TRIDENT_RIPTIDE_1, 1.0f, 1.2f);
-        }
-
-        if (player.getGameMode() != GameMode.CREATIVE) {
-            int cost = grappler.getDurabilityCost();
-            if (cost > 0) {
-                ItemStack current = session.hand == EquipmentSlot.OFF_HAND
-                        ? player.getInventory().getItemInOffHand()
-                        : player.getInventory().getItemInMainHand();
-                if (ToolIdentity.matches(current, session.toolId)) {
-                    player.damageItemStack(session.hand, cost);
-                }
-            }
         }
     }
 

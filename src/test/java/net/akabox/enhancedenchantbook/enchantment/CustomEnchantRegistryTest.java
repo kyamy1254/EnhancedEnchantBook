@@ -110,4 +110,19 @@ public class CustomEnchantRegistryTest {
             assertEquals(e.getId(), e.getKey().getKey());
         }
     }
+
+    @Test
+    @DisplayName("メタデータ網羅性: EnchantmentRegistryの全31種とEnchantmentMetadataが完全一致すること")
+    public void testMetadataCoversRegistryCompletely() {
+        var registry = new EnchantmentRegistry(null);
+        registry.registerAll();
+        Set<String> registryIds = new HashSet<>();
+        for (CustomEnchant enchant : registry.getAllEnchants()) {
+            registryIds.add(enchant.getId());
+            assertNotNull(EnchantmentMetadata.get(enchant.getId()), "メタデータ未登録: " + enchant.getId());
+            assertNotNull(enchant.getCategory(), "カテゴリ未定義: " + enchant.getId());
+            assertFalse(enchant.getSupportedItemTag().isBlank(), "データパックタグが空: " + enchant.getId());
+        }
+        assertEquals(registryIds, EnchantmentMetadata.allIds(), "レジストリとメタデータのID集合が一致すること");
+    }
 }

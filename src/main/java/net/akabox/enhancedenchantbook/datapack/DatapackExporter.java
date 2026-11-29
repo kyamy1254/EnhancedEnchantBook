@@ -187,28 +187,7 @@ public class DatapackExporter {
     }
 
     private String getSupportedItemTag(String id) {
-        return switch (id) {
-            case "lumberjack" -> "#minecraft:axes";
-            case "wide_mining" -> "#enhancedenchantbook:pickaxes_and_shovels";
-            case "smelting_touch" -> "#enhancedenchantbook:smelting_tools";
-            case "telepathy", "experience_boost" -> "#enhancedenchantbook:tools_and_weapons";
-            case "wide_harvesting", "auto_plant", "wide_plowing" -> "#minecraft:hoes";
-            case "wide_mowing" -> "#enhancedenchantbook:mowing_tools";
-            case "auto_shot", "grappler" -> "#minecraft:enchantable/crossbow";
-            case "homing_shot", "supercharge" -> "#minecraft:enchantable/bow";
-            case "trajectory_view", "burst", "bomb_shot", "poison_shot", "frozen_shot", "harpoon_shot",
-                     "recoil", "levitation_arrow" -> "#enhancedenchantbook:ranged_weapons";
-            case "executioner" -> "#enhancedenchantbook:swords_and_axes";
-            case "bloodsucking" -> "#enhancedenchantbook:swords_and_axes";
-            case "shield_of_thorn" -> "#enhancedenchantbook:shields";
-            case "deflection" -> "#enhancedenchantbook:chestplates_and_shields";
-            case "anti_venom" -> "#minecraft:chest_armor";
-            case "agility", "antigravity" -> "#minecraft:foot_armor";
-            case "leaping" -> "#enhancedenchantbook:leaping_armor";
-            case "night_vision" -> "#minecraft:head_armor";
-            case "soulbound" -> "#enhancedenchantbook:soulbound_equipment";
-            default -> "#minecraft:enchantable/durability";
-        };
+        return net.akabox.enhancedenchantbook.enchantment.EnchantmentMetadata.supportedItemTag(id);
     }
 
     private void writeFileIfChanged(File file, String content) {

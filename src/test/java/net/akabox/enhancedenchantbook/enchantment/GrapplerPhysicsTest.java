@@ -1,6 +1,8 @@
 package net.akabox.enhancedenchantbook.enchantment;
 
 import net.akabox.enhancedenchantbook.enchantment.impl.ranged.GrapplerEnchant;
+import net.akabox.enhancedenchantbook.listener.GrapplerController;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.util.Vector;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -96,5 +98,23 @@ class GrapplerPhysicsTest {
         assertNotNull(impulse);
         // horizontalRatio = 1 - |dir.Y| ≈ 0.005, flatJumpHeight * 0.2 -> 非常に小さい正のY
         assertTrue(impulse.getY() >= 0.0 && impulse.getY() < 0.2, "真下撃ち時のY飛び上がり抑制: " + impulse.getY());
+    }
+
+    @Test
+    @DisplayName("射程インジケーターがクールダウン・射程外・未装填・装填済みで正しい色を返すこと")
+    void indicatorColorReflectsCooldownRangeAndAmmoState() {
+        assertEquals(NamedTextColor.GRAY, GrapplerController.resolveIndicatorColor(true, true, true));
+        assertEquals(NamedTextColor.GRAY, GrapplerController.resolveIndicatorColor(true, false, false));
+        assertEquals(NamedTextColor.RED, GrapplerController.resolveIndicatorColor(false, false, true));
+        assertEquals(NamedTextColor.RED, GrapplerController.resolveIndicatorColor(false, false, false));
+        assertEquals(NamedTextColor.YELLOW, GrapplerController.resolveIndicatorColor(false, true, false));
+        assertEquals(NamedTextColor.GREEN, GrapplerController.resolveIndicatorColor(false, true, true));
+    }
+
+    @Test
+    @DisplayName("低耐久破損保護(tool-protection)がデフォルトで有効であること")
+    void defaultToolProtectionIsEnabled() {
+        GrapplerEnchant grappler = new GrapplerEnchant(null);
+        assertTrue(grappler.isToolProtectionEnabled());
     }
 }

@@ -104,8 +104,13 @@ public abstract class CustomEnchant {
 
     /** 指定されたバニラエンチャントと競合するか判定する。 */
     public boolean conflictsWithVanilla(Enchantment vanilla) {
-        return vanilla != null && "minecraft".equals(vanilla.getKey().getNamespace())
-                && vanillaConflicts.contains(vanilla.getKey().getKey());
+        return vanilla != null && conflictsWithVanillaKey(vanilla.getKey());
+    }
+
+    /** 指定されたバニラエンチャントキーと競合するか判定する。 */
+    public boolean conflictsWithVanillaKey(NamespacedKey vanillaKey) {
+        return vanillaKey != null && "minecraft".equals(vanillaKey.getNamespace())
+                && vanillaConflicts.contains(vanillaKey.getKey());
     }
 
     public void addConflict(String enchantId) {
@@ -179,30 +184,17 @@ public abstract class CustomEnchant {
         return book;
     }
 
+    /** エンチャントの論理カテゴリを返す。 */
+    public EnchantmentCategory getCategory() {
+        return EnchantmentMetadata.categoryOf(id);
+    }
+
+    /** データパックの supported_items タグを返す。 */
+    public String getSupportedItemTag() {
+        return EnchantmentMetadata.supportedItemTag(id);
+    }
+
     public static String getTargetItemDescription(String id, String lang) {
-        boolean isJa = "ja".equalsIgnoreCase(lang);
-        return switch (id) {
-            case "wide_mining" -> isJa ? "適用対象: ツルハシ, シャベル" : "Applicable: Pickaxe, Shovel";
-            case "smelting_touch" -> isJa ? "適用対象: ツルハシ" : "Applicable: Pickaxe";
-            case "telepathy", "experience_boost" -> isJa ? "適用対象: 全ツール, 武器, 弓" : "Applicable: Tools, Weapons, Bows";
-            case "lumberjack" -> isJa ? "適用対象: 斧" : "Applicable: Axe";
-            case "wide_harvesting", "auto_plant", "wide_mowing", "wide_plowing" -> isJa ? "適用対象: クワ" : "Applicable: Hoe";
-            case "bloodsucking" -> isJa ? "適用対象: 剣, 斧" : "Applicable: Sword, Axe";
-            case "shield_of_thorn" -> isJa ? "適用対象: 盾" : "Applicable: Shield";
-            case "deflection" -> isJa ? "適用対象: チェストプレート, 盾" : "Applicable: Chestplate, Shield";
-            case "anti_venom" -> isJa ? "適用対象: チェストプレート" : "Applicable: Chestplate";
-            case "agility", "antigravity" -> isJa ? "適用対象: ブーツ" : "Applicable: Boots";
-            case "leaping" -> isJa ? "適用対象: ブーツ" : "Applicable: Boots";
-            case "night_vision" -> isJa ? "適用対象: ヘルメット" : "Applicable: Helmet";
-            case "auto_shot", "grappler" -> isJa ? "適用対象: クロスボウ" : "Applicable: Crossbow";
-            case "homing_shot" -> isJa ? "適用対象: 弓" : "Applicable: Bow";
-            case "trajectory_view", "burst", "bomb_shot", "poison_shot", "frozen_shot", "harpoon_shot" -> isJa ? "適用対象: 弓, クロスボウ" : "Applicable: Bow, Crossbow";
-            case "executioner" -> isJa ? "適用対象: 剣, 斧" : "Applicable: Sword, Axe";
-            case "supercharge" -> isJa ? "適用対象: 弓" : "Applicable: Bow";
-            case "recoil" -> isJa ? "適用対象: 弓, クロスボウ" : "Applicable: Bow, Crossbow";
-            case "levitation_arrow" -> isJa ? "適用対象: 弓, クロスボウ" : "Applicable: Bow, Crossbow";
-            case "soulbound" -> isJa ? "適用対象: 道具・武器・防具（盾・エリトラ含む）" : "Applicable: Tools, Weapons and Armor (including Shields and Elytra)";
-            default -> isJa ? "適用対象: 装備アイテム" : "Applicable: Equipment";
-        };
+        return EnchantmentMetadata.targetDescription(id, lang);
     }
 }

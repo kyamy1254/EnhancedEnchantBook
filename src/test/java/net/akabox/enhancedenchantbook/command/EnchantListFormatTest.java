@@ -8,6 +8,7 @@ import net.akabox.enhancedenchantbook.enchantment.impl.forestry.*;
 import net.akabox.enhancedenchantbook.enchantment.impl.mining.*;
 import net.akabox.enhancedenchantbook.enchantment.impl.ranged.*;
 import net.akabox.enhancedenchantbook.gui.EnchantmentMenuGUI;
+import org.bukkit.NamespacedKey;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -155,5 +156,23 @@ class EnchantListFormatTest {
                 List::of
         );
         assertTrue(suggestions.containsAll(List.of("all", "mining", "farming", "combat", "ranged", "armor", "1", "2", "3", "4")));
+    }
+
+    @Test
+    @DisplayName("/eeb admin enchant の競合判定がカスタム競合・バニラ競合（自動装填 vs 高速装填）を正しく検出すること")
+    void adminEnchantConflictCheckCoversCustomAndVanillaConflicts() {
+        AutoShotEnchant autoShot = new AutoShotEnchant(null);
+        GrapplerEnchant grappler = new GrapplerEnchant(null);
+        BurstEnchant burst = new BurstEnchant(null);
+        NamespacedKey quickCharge = NamespacedKey.minecraft("quick_charge");
+        NamespacedKey unbreaking = NamespacedKey.minecraft("unbreaking");
+
+        // 自動装填 vs 高速装填は競合、耐久力とは非競合
+        assertTrue(EnhancedEnchantCommand.hasConflictKeys(autoShot, List.of(), List.of(quickCharge)));
+        assertFalse(EnhancedEnchantCommand.hasConflictKeys(autoShot, List.of(), List.of(unbreaking)));
+
+        // グラップラー vs 高速装填・自動装填は共存可、バーストとは競合
+        assertFalse(EnhancedEnchantCommand.hasConflictKeys(grappler, List.of(autoShot), List.of(quickCharge)));
+        assertTrue(EnhancedEnchantCommand.hasConflictKeys(grappler, List.of(burst), List.of()));
     }
 }

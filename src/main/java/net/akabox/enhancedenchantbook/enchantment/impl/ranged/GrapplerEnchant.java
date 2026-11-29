@@ -60,6 +60,14 @@ public class GrapplerEnchant extends CustomEnchant {
         return getInt("durability-cost", 4);
     }
 
+    /** 耐久低下時にクロスボウの破損を防ぐ保護が有効か返す。 */
+    public boolean isToolProtectionEnabled() {
+        if (plugin == null || plugin.getConfigManager() == null || plugin.getConfigManager().getEnchantmentsConfig() == null) {
+            return true;
+        }
+        return plugin.getConfigManager().getEnchantmentsConfig().getBoolean("enchantments." + id + ".tool-protection", true);
+    }
+
     /** 引き寄せ初速の基本速度を返す。 */
     public double getPullBaseSpeed() {
         return getDouble("pull-base-speed", 3.0);
