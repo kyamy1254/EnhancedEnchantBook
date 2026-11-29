@@ -4,7 +4,7 @@
 
 [更新内容](RELEASE_1.4.3.md)・[台の抽選確率と設定](ENCHANTING_TABLE_BALANCE.md)・[確認手順](TESTKIT_GUIDE.md)。1.4.0の戦闘調整と司書の値上げは[バランス資料](balance/README.md)にあります。このPCでサーバーは起動していません。
 
-Paper / Purpur **26.1.2・26.2**、Java **25**向けのエンチャント本プラグインです。カスタム30種、金床合成・抽出、カタログ、エンチャント台、戦利品、司書取引を提供します。
+Paper / Purpur **26.1.2・26.2**、Java **25**向けのエンチャント本プラグインです。カスタム31種、金床合成・抽出、カタログ、エンチャント台、戦利品、司書取引を提供します。
 
 ## 導入と更新
 
@@ -12,7 +12,7 @@ Paper / Purpur **26.1.2・26.2**、Java **25**向けのエンチャント本プ�
 2. 通常起動します。bootstrapでMinecraftのレジストリー構築前にパックを生成・有効化します。
 3. `/eeb admin datapack status` と [TESTKIT_GUIDE.md](TESTKIT_GUIDE.md) で確認します。
 
-生成先は `plugins/EnhancedEnchantBook/datapacks/enhanced_enchantments/`、パックIDは `EnhancedEnchantBook/enhanced_enchantments` です。現行名前空間 `enhancedenchantbook` の30種だけを生成します。旧形式は移行済みとして、互換登録・アイテム移行・旧パック除外処理を削除しました。
+生成先は `plugins/EnhancedEnchantBook/datapacks/enhanced_enchantments/`、パックIDは `EnhancedEnchantBook/enhanced_enchantments` です。現行名前空間 `enhancedenchantbook` の31種だけを生成します。旧形式は移行済みとして、互換登録・アイテム移行・旧パック除外処理を削除しました。
 
 設定はバックアップ後、不足項目を追加し、旧標準の数値だけ新バランスへ一度更新します。独自値・コメントは保持します。既存の装備・取引は格下げしません。生成済みファイルは管理リストで更新し、廃止した管理対象ファイルだけ退避します。手動管理の `datapack.auto-export: false` では出力しません。更新手順は [UPGRADE_GUIDE.md](UPGRADE_GUIDE.md) を参照してください。
 

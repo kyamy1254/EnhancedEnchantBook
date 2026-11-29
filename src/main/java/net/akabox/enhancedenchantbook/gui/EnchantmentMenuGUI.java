@@ -180,7 +180,8 @@ public class EnchantmentMenuGUI implements Listener {
             case RANGED -> id.equals("auto_shot") || id.equals("burst") || id.equals("bomb_shot")
                     || id.equals("poison_shot") || id.equals("frozen_shot") || id.equals("harpoon_shot")
                     || id.equals("trajectory_view") || id.equals("homing_shot")
-                    || id.equals("supercharge") || id.equals("recoil") || id.equals("levitation_arrow");
+                    || id.equals("supercharge") || id.equals("recoil") || id.equals("levitation_arrow")
+                    || id.equals("grappler");
             case ARMOR -> id.equals("agility") || id.equals("leaping") || id.equals("antigravity")
                     || id.equals("anti_venom") || id.equals("night_vision");
         };

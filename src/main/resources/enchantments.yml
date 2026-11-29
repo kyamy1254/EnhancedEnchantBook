@@ -348,3 +348,23 @@ enchantments:
     levitation-duration-ticks-lv2: 100
     sound: true
     particle-effect: true
+
+  grappler:
+    enabled: true
+    name: "グラップラー"
+    max-level: 3
+    tier: EPIC
+    max-range: 30.0
+    range-multiplier-lv1: 1.0
+    range-multiplier-lv2: 2.0
+    range-multiplier-lv3: 3.0
+    arrow-speed: 10.0
+    cooldown-ticks: 5
+    failure-cooldown-ticks: 10
+    fall-damage-protection-seconds: 15
+    durability-cost: 4
+    pull-base-speed: 3.0
+    pull-distance-factor: 0.2
+    pull-max-distance-speed: 5.0
+    sound: true
+    particle-effect: true

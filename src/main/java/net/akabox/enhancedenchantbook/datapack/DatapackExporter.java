@@ -155,6 +155,7 @@ public class DatapackExporter {
         String targetTag = getSupportedItemTag(id);
         var exclusive = new java.util.TreeSet<String>();
         for (String conflict : enchant.getConflicts()) exclusive.add(CustomEnchant.NAMESPACE + ":" + conflict);
+        for (String vanillaConflict : enchant.getVanillaConflicts()) exclusive.add("minecraft:" + vanillaConflict);
 
         return String.format("""
                 {
@@ -193,7 +194,7 @@ public class DatapackExporter {
             case "telepathy", "experience_boost" -> "#enhancedenchantbook:tools_and_weapons";
             case "wide_harvesting", "auto_plant", "wide_plowing" -> "#minecraft:hoes";
             case "wide_mowing" -> "#enhancedenchantbook:mowing_tools";
-            case "auto_shot" -> "#minecraft:enchantable/crossbow";
+            case "auto_shot", "grappler" -> "#minecraft:enchantable/crossbow";
             case "homing_shot", "supercharge" -> "#minecraft:enchantable/bow";
             case "trajectory_view", "burst", "bomb_shot", "poison_shot", "frozen_shot", "harpoon_shot",
                      "recoil", "levitation_arrow" -> "#enhancedenchantbook:ranged_weapons";
@@ -313,8 +314,8 @@ public class DatapackExporter {
         sb.append("give @s tipped_arrow[potion_contents={potion:\"minecraft:healing\"}] 16\n");
         sb.append("give @s firework_rocket[fireworks={flight_duration:1,explosions:[{shape:\"large_ball\",colors:[I;16711680,16753920],has_trail:true}]}] 32\n\n");
 
-        // 全26種のエンチャント本
-        sb.append("# 全30種カスタムエンチャント本\n");
+        // 全31種のエンチャント本
+        sb.append("# 全31種カスタムエンチャント本\n");
         for (CustomEnchant enchant : enchants) {
             sb.append("give @s enchanted_book[stored_enchantments={\"enhancedenchantbook:")
                     .append(enchant.getId()).append("\":")

@@ -120,6 +120,16 @@ public class ItemApplicabilityTest {
     }
 
     @Test
+    @DisplayName("グラップラー (grappler): クロスボウのみ許可")
+    public void testGrapplerApplicability() {
+        GrapplerEnchant enchant = new GrapplerEnchant(null);
+        assertTrue(enchant.canEnchantMaterial(Material.CROSSBOW));
+        assertFalse(enchant.canEnchantMaterial(Material.BOW));
+        assertFalse(enchant.canEnchantMaterial(Material.DIAMOND_SWORD));
+        assertFalse(enchant.canEnchantMaterial(null));
+    }
+
+    @Test
     @DisplayName("射撃系 (burst, bomb_shot, poison_shot, frozen_shot, harpoon_shot): 弓・クロスボウを許可")
     public void testRangedApplicability() {
         BurstEnchant burst = new BurstEnchant(null);

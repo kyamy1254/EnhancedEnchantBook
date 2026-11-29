@@ -32,6 +32,7 @@ public abstract class CustomEnchant {
     protected final int maxLevel;
     protected final EnchantmentTier tier;
     protected final Set<String> conflicts = new HashSet<>();
+    protected final Set<String> vanillaConflicts = new HashSet<>();
 
     public CustomEnchant(EnhancedEnchantBookPlugin plugin, String id, String nameJa, String nameEn,
                          String descriptionJa, String descriptionEn, int maxLevel, EnchantmentTier tier) {
@@ -45,6 +46,7 @@ public abstract class CustomEnchant {
         this.maxLevel = maxLevel;
         this.tier = tier;
         this.conflicts.addAll(RangedConflicts.forEnchant(id));
+        this.vanillaConflicts.addAll(RangedConflicts.vanillaForEnchant(id));
     }
 
     public String getId() {
@@ -93,6 +95,17 @@ public abstract class CustomEnchant {
 
     public Set<String> getConflicts() {
         return Collections.unmodifiableSet(conflicts);
+    }
+
+    /** 競合するバニラエンチャントID（minecraft名前空間キー）の一覧を返す。 */
+    public Set<String> getVanillaConflicts() {
+        return Collections.unmodifiableSet(vanillaConflicts);
+    }
+
+    /** 指定されたバニラエンチャントと競合するか判定する。 */
+    public boolean conflictsWithVanilla(Enchantment vanilla) {
+        return vanilla != null && "minecraft".equals(vanilla.getKey().getNamespace())
+                && vanillaConflicts.contains(vanilla.getKey().getKey());
     }
 
     public void addConflict(String enchantId) {
@@ -181,7 +194,7 @@ public abstract class CustomEnchant {
             case "agility", "antigravity" -> isJa ? "適用対象: ブーツ" : "Applicable: Boots";
             case "leaping" -> isJa ? "適用対象: ブーツ" : "Applicable: Boots";
             case "night_vision" -> isJa ? "適用対象: ヘルメット" : "Applicable: Helmet";
-            case "auto_shot" -> isJa ? "適用対象: クロスボウ" : "Applicable: Crossbow";
+            case "auto_shot", "grappler" -> isJa ? "適用対象: クロスボウ" : "Applicable: Crossbow";
             case "homing_shot" -> isJa ? "適用対象: 弓" : "Applicable: Bow";
             case "trajectory_view", "burst", "bomb_shot", "poison_shot", "frozen_shot", "harpoon_shot" -> isJa ? "適用対象: 弓, クロスボウ" : "Applicable: Bow, Crossbow";
             case "executioner" -> isJa ? "適用対象: 剣, 斧" : "Applicable: Sword, Axe";

@@ -95,6 +95,7 @@ public class EnchantEventListener implements Listener {
     private final FrozenWater frozenWater;
     private final AimingController aiming;
     private final SuperchargeChargeController superchargeCharge;
+    private final GrapplerController grappler;
     private final DeathDropCollector deathDrops;
     private final BlockDropCollector blockDrops;
     private final RapidFireworks rapidFireworks;
@@ -161,6 +162,7 @@ public class EnchantEventListener implements Listener {
         this.frozenWater = new FrozenWater(plugin);
         this.aiming = new AimingController(plugin);
         this.superchargeCharge = new SuperchargeChargeController(plugin);
+        this.grappler = new GrapplerController(plugin);
         this.deathDrops = new DeathDropCollector(plugin,player->queuePickupSound(player,player.getLocation()));
         this.rapidFireworks = new RapidFireworks(plugin);
         this.blockDrops = new BlockDropCollector(plugin,player->queuePickupSound(player,player.getLocation()));
@@ -1172,6 +1174,7 @@ public class EnchantEventListener implements Listener {
         pendingPickupSounds.clear();
         aiming.shutdown();
         superchargeCharge.shutdown();
+        grappler.shutdown();
         deathDrops.shutdown();
         blockDrops.flush();
         rapidFireworks.shutdown();

@@ -125,6 +125,9 @@ public class AnvilCombineListener implements Listener {
             if (!firstIsBook && !enchant.canEnchantItem(first)) {
                 continue;
             }
+            if (getVanillaEnchantsFromItem(result).keySet().stream().anyMatch(enchant::conflictsWithVanilla)) {
+                continue;
+            }
 
             int firstLevel = firstCustoms.getOrDefault(enchant, 0);
             int newLevel = AnvilCosts.mergeLevel(firstLevel, secondLevel, enchant.getMaxLevel());
@@ -154,6 +157,10 @@ public class AnvilCombineListener implements Listener {
                 if (getVanillaEnchantsFromItem(result).keySet().stream()
                         .anyMatch(existing -> !existing.equals(enchant)
                                 && (existing.conflictsWith(enchant) || enchant.conflictsWith(existing)))) {
+                    continue;
+                }
+                if (plugin.getRegistry().getEnchantsOnItem(result).keySet().stream()
+                        .anyMatch(ce -> ce.conflictsWithVanilla(enchant))) {
                     continue;
                 }
 

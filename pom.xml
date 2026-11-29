@@ -10,7 +10,7 @@
     <packaging>jar</packaging>
 
     <name>EnhancedEnchantBook</name>
-    <description>Minecraft 26.1.2 / 26.2 強化・追加エンチャント本プラグイン (30種カスタムエンチャント)</description>
+    <description>Minecraft 26.1.2 / 26.2 強化・追加エンチャント本プラグイン (31種カスタムエンチャント)</description>
 
     <properties>
         <java.version>25</java.version>

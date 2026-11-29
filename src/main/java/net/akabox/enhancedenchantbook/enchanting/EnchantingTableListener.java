@@ -125,18 +125,24 @@ public class EnchantingTableListener implements Listener {
         // Apply the preview last. The same formula is used for all other randomly chosen enchantments.
         Enchantment visible = promised.getEnchantment();
         enchantsToAdd.entrySet().removeIf(entry -> !entry.getKey().equals(visible)
-                && (visible.conflictsWith(entry.getKey()) || entry.getKey().conflictsWith(visible)));
+                && conflicts(visible, entry.getKey()));
         enchantsToAdd.put(visible, promised.getEnchantmentLevel());
         // Retain the preview and then only pairwise-compatible random additions.
         var accepted = new java.util.LinkedHashMap<Enchantment, Integer>();
         accepted.put(visible, promised.getEnchantmentLevel());
         for (var entry : enchantsToAdd.entrySet()) {
             if (accepted.keySet().stream().noneMatch(existing -> !existing.equals(entry.getKey())
-                    && (existing.conflictsWith(entry.getKey()) || entry.getKey().conflictsWith(existing))))
+                    && conflicts(existing, entry.getKey())))
                 accepted.put(entry.getKey(), entry.getValue());
         }
         enchantsToAdd.clear();
         enchantsToAdd.putAll(accepted);
+    }
+    private boolean conflicts(Enchantment a, Enchantment b) {
+        if (a.conflictsWith(b) || b.conflictsWith(a)) return true;
+        CustomEnchant ca = plugin.getRegistry().getEnchant(a.getKey());
+        CustomEnchant cb = plugin.getRegistry().getEnchant(b.getKey());
+        return (ca != null && ca.conflictsWithVanilla(b)) || (cb != null && cb.conflictsWithVanilla(a));
     }
     private boolean customAllowed(int seed,int button,CustomEnchant custom,int level,TableOdds odds) {
         return odds.customAllowed(seed,button,custom.getKey().toString(),custom.getTier(),level);

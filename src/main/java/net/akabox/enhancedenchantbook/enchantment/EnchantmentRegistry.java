@@ -64,6 +64,7 @@ public class EnchantmentRegistry {
         register(new SuperchargeEnchant(plugin));
         register(new RecoilEnchant(plugin));
         register(new LevitationArrowEnchant(plugin));
+        register(new GrapplerEnchant(plugin));
 
         // 防具・機動力系 (Armor & Mobility)
         register(new AgilityEnchant(plugin));

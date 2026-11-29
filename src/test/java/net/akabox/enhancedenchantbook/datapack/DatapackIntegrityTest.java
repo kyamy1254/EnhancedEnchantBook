@@ -36,7 +36,7 @@ class DatapackIntegrityTest {
         assertEquals("EnhancedEnchantBook/enhanced_enchantments", exporter.getDatapackPackName());
         assertTrue(exporter.getDatapackDir().toPath().startsWith(data));
         Path definitions = exporter.getDatapackDir().toPath().resolve("data/enhancedenchantbook/enchantment");
-        try (var paths = Files.list(definitions)) { assertEquals(30, paths.count()); }
+        try (var paths = Files.list(definitions)) { assertEquals(31, paths.count()); }
         assertFalse(Files.exists(exporter.getDatapackDir().toPath().resolve("data/rppacks/enchantment")));
         try (var paths = Files.walk(exporter.getDatapackDir().toPath())) {
             for (Path path : paths.filter(p -> p.toString().endsWith(".json")).toList()) {
@@ -72,7 +72,7 @@ class DatapackIntegrityTest {
         try(var paths=Files.walk(exporter.getDatapackDir().toPath().resolve("data"))) {
             var definitions=paths.filter(p->p.toString().contains("enchantment") && p.getFileName().toString().endsWith(".json")
                     && !p.toString().contains("tags")).toList();
-            assertEquals(30,definitions.size());
+            assertEquals(31,definitions.size());
             assertTrue(definitions.stream().allMatch(p->p.getParent().getParent().getFileName().toString().equals("enhancedenchantbook")));
         }
     }
@@ -96,7 +96,7 @@ class DatapackIntegrityTest {
         var exporter = exporter(new YamlConfiguration(), enchants);
         exporter.exportDatapack();
         var tag = json(exporter, "data/minecraft/tags/enchantment/in_enchanting_table.json").getAsJsonArray("values");
-        assertEquals(28, tag.size());
+        assertEquals(29, tag.size());
         assertFalse(tag.toString().contains("agility"));
         assertFalse(tag.toString().contains("soulbound"));
         assertNotNull(json(exporter, "data/enhancedenchantbook/enchantment/agility.json"));
@@ -146,6 +146,7 @@ class DatapackIntegrityTest {
         assertTrue(json(exporter, "data/enhancedenchantbook/tags/item/tools_and_weapons.json").toString().contains("#minecraft:swords"));
         assertEquals("#enhancedenchantbook:ranged_weapons", json(exporter, "data/enhancedenchantbook/enchantment/burst.json").get("supported_items").getAsString());
         assertEquals("#minecraft:enchantable/bow", json(exporter, "data/enhancedenchantbook/enchantment/supercharge.json").get("supported_items").getAsString());
+        assertEquals("#minecraft:enchantable/crossbow", json(exporter, "data/enhancedenchantbook/enchantment/grappler.json").get("supported_items").getAsString());
         assertEquals("#enhancedenchantbook:chestplates_and_shields", json(exporter, "data/enhancedenchantbook/enchantment/deflection.json").get("supported_items").getAsString());
         var mowingItems=json(exporter,"data/enhancedenchantbook/tags/item/mowing_tools.json").getAsJsonArray("values");
         assertEquals(1,mowingItems.size());assertEquals("#minecraft:hoes",mowingItems.get(0).getAsString());
@@ -170,10 +171,18 @@ class DatapackIntegrityTest {
         for(var enchant:registry.getAllEnchants()) {
             var exclusive=json(exporter,"data/enhancedenchantbook/enchantment/"+enchant.getId()+".json").getAsJsonArray("exclusive_set");
             var keys=new java.util.HashSet<String>(); exclusive.forEach(e->keys.add(e.getAsString()));
-            assertEquals(enchant.getConflicts().stream().map(c->"enhancedenchantbook:"+c).collect(java.util.stream.Collectors.toSet()),keys);
+            var expected=new java.util.HashSet<String>();
+            enchant.getConflicts().forEach(c->expected.add("enhancedenchantbook:"+c));
+            enchant.getVanillaConflicts().forEach(v->expected.add("minecraft:"+v));
+            assertEquals(expected,keys);
         }
+        var autoShotExclusive = json(exporter, "data/enhancedenchantbook/enchantment/auto_shot.json").getAsJsonArray("exclusive_set").toString();
+        assertTrue(autoShotExclusive.contains("minecraft:quick_charge"));
+        var grapplerExclusive = json(exporter, "data/enhancedenchantbook/enchantment/grappler.json").getAsJsonArray("exclusive_set").toString();
+        assertFalse(grapplerExclusive.contains("enhancedenchantbook:auto_shot"));
+        assertFalse(grapplerExclusive.contains("minecraft:quick_charge"));
         String function=Files.readString(exporter.getDatapackDir().toPath().resolve("data/enhancedenchantbook/function/test_all.mcfunction"));
-        assertEquals(27,function.lines().filter(s->s.startsWith("give @s bow[") || s.startsWith("give @s crossbow[")).count());
+        assertEquals(29,function.lines().filter(s->s.startsWith("give @s bow[") || s.startsWith("give @s crossbow[")).count());
         var pattern=java.util.regex.Pattern.compile("\"enhancedenchantbook:([a-z_]+)\":(\\d+)");
         for(String line:function.lines().filter(s->s.startsWith("give @s ") && !s.contains("enchanted_book[")).toList()) {
             String material=line.substring("give @s ".length()).split("[\\[ ]",2)[0];
