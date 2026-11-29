@@ -327,6 +327,8 @@ enchantments:
     force-multiplier-lv2: 1.8
     force-multiplier-lv3: 2.5
     sneak-multiplier: 0.5
+    target-knockback-multiplier: 1.0
+    target-upward-boost: 0.35
     gliding-max-multiplier: 0.5
     swimming-max-multiplier: 0.6
     sound: true

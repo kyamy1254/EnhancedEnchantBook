@@ -94,6 +94,7 @@ public class EnchantEventListener implements Listener {
     private final RapidArrows rapidArrows;
     private final FrozenWater frozenWater;
     private final AimingController aiming;
+    private final SuperchargeChargeController superchargeCharge;
     private final DeathDropCollector deathDrops;
     private final BlockDropCollector blockDrops;
     private final RapidFireworks rapidFireworks;
@@ -159,6 +160,7 @@ public class EnchantEventListener implements Listener {
         this.harpoons = new HarpoonProjectiles(plugin,rapidArrows);
         this.frozenWater = new FrozenWater(plugin);
         this.aiming = new AimingController(plugin);
+        this.superchargeCharge = new SuperchargeChargeController(plugin);
         this.deathDrops = new DeathDropCollector(plugin,player->queuePickupSound(player,player.getLocation()));
         this.rapidFireworks = new RapidFireworks(plugin);
         this.blockDrops = new BlockDropCollector(plugin,player->queuePickupSound(player,player.getLocation()));
@@ -453,6 +455,32 @@ public class EnchantEventListener implements Listener {
             }
         }
 
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onRecoilTargetDamage(EntityDamageByEntityEvent event) {
+        if (!(event.getDamager() instanceof Projectile projectile) || !projectile.hasMetadata("eeb_recoil_knockback")) return;
+        if (!(event.getEntity() instanceof LivingEntity target) || target instanceof ArmorStand) return;
+
+        double strength = projectile.getMetadata("eeb_recoil_knockback").get(0).asDouble();
+        Vector dir = projectile.getVelocity().clone();
+        if (dir.lengthSquared() <= 1e-6 && projectile.getShooter() instanceof Entity shooter
+                && shooter.getWorld().equals(target.getWorld())) {
+            dir = target.getLocation().toVector().subtract(shooter.getLocation().toVector());
+        }
+        AttributeInstance kbResistAttr = target.getAttribute(Attribute.KNOCKBACK_RESISTANCE);
+        double kbResist = kbResistAttr != null ? kbResistAttr.getValue() : 0.0;
+        RecoilEnchant rc = (RecoilEnchant) plugin.getRegistry().getEnchant("recoil");
+        double upward = rc != null ? rc.getTargetUpwardBoost() : 0.35;
+        Vector kb = RecoilEnchant.calculateTargetKnockback(dir, strength, upward, kbResist);
+
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (target.isValid() && !target.isDead()) {
+                target.setVelocity(kb);
+            }
+        });
+        if (sound("recoil")) target.getWorld().playSound(target.getLocation(), Sound.ENTITY_PLAYER_ATTACK_KNOCKBACK, 1.0f, 0.8f);
+        if (particles("recoil")) spawnParticle(target.getWorld(), Particle.CLOUD, target.getLocation().add(0, 1, 0), 12, 0.3, 0.3, 0.3, 0.15);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -766,18 +794,24 @@ public class EnchantEventListener implements Listener {
             }
         }
 
-        // 5.7 反動 (recoil) - 射撃の逆方向に射手を吹き飛ばす
-        if (!(event.getProjectile().hasMetadata("eeb_rapid_shot"))) {
-            RecoilEnchant rc = (RecoilEnchant) plugin.getRegistry().getEnchant("recoil");
-            if (rc != null && rc.isEnabled()) {
-                int lvl = Math.min(3, rc.getLevel(bow));
-                if (lvl > 0) {
-                    double force = event.getForce(); // 0.0〜1.0
+        // 5.7 反動 (recoil) - 通常時は射手を逆方向へ吹き飛ばす／スニーク時は弾に吹き飛ばしを付与
+        RecoilEnchant rc = (RecoilEnchant) plugin.getRegistry().getEnchant("recoil");
+        if (rc != null && rc.isEnabled()) {
+            int lvl = Math.min(3, rc.getLevel(bow));
+            if (lvl > 0) {
+                double force = event.getForce(); // 0.0〜1.0
+                if (player.isSneaking()) {
+                    // スニーク射撃時: 射手はノックバックせず、命中した相手を大きく吹き飛ばす
+                    double targetStrength = rc.getForceMultiplier(lvl) * force * rc.getTargetKnockbackMultiplier();
+                    if (targetStrength > 0.01) {
+                        event.getProjectile().setMetadata("eeb_recoil_knockback", new FixedMetadataValue(plugin, targetStrength));
+                        if (sound("recoil")) playSound(player, player.getLocation(), Sound.ENTITY_PLAYER_ATTACK_KNOCKBACK, 0.5f, 1.4f);
+                    }
+                } else {
                     double multiplier = rc.getForceMultiplier(lvl) * force;
                     // 環境に応じた倍率上限
                     if (player.isGliding()) multiplier = Math.min(multiplier, rc.getGlidingMaxMultiplier());
                     else if (player.isInWater()) multiplier = Math.min(multiplier, rc.getSwimmingMaxMultiplier());
-                    if (player.isSneaking()) multiplier *= (1.0 - rc.getSneakMultiplier());
                     Vector projVel = event.getProjectile().getVelocity();
                     if (multiplier > 0.01 && projVel.lengthSquared() > 1e-6) {
                         // 発射方向と逆方向に吹き飛ばす (ゼロ割防止・NaNガード)
@@ -819,9 +853,10 @@ public class EnchantEventListener implements Listener {
             }
         }
 
-        // ブロック着弾時の処理（浮遊メタデータ削除および矢の変質防止復元）
+        // ブロック着弾時の処理（メタデータ削除および矢の変質防止復元）
         if (event.getHitBlock() != null) {
             proj.removeMetadata("eeb_levitation_lv", plugin);
+            proj.removeMetadata("eeb_recoil_knockback", plugin);
             if (proj instanceof AbstractArrow arrow) {
                 EffectArrowAmmo.restoreGrounded(arrow);
             }
@@ -1102,6 +1137,7 @@ public class EnchantEventListener implements Listener {
         if (pickupSoundTask != null) { pickupSoundTask.cancel(); pickupSoundTask=null; }
         pendingPickupSounds.clear();
         aiming.shutdown();
+        superchargeCharge.shutdown();
         deathDrops.shutdown();
         blockDrops.flush();
         rapidFireworks.shutdown();
