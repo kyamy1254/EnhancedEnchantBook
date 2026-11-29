@@ -63,11 +63,21 @@ public class EnhancedEnchantCommand implements CommandExecutor, TabCompleter, io
                 List<String> lines=new ArrayList<>();
                 String language=plugin.getConfigManager().getLanguage();
                 for (CustomEnchant enchant:plugin.getRegistry().getEnabledEnchants())
-                    lines.add(enchant.getTier().getColor()+"▪ "+enchant.getName(language)+" &7("+enchant.getId()+") &fLv.1–"+enchant.getMaxLevel());
+                    lines.addAll(formatEnchantListEntry(enchant,language));
                 if(lines.isEmpty()) lines.add(plugin.getConfigManager().getMessage("command-list-empty"));
                 MessageUtils.sendPanel(plugin,sender,"command-list-title",lines);
             }
         }
+    }
+
+    static List<String> formatEnchantListEntry(CustomEnchant enchant,String language) {
+        String rawTarget=CustomEnchant.getTargetItemDescription(enchant.getId(),language);
+        String target=rawTarget.replaceFirst("^(?:適用対象|Applicable):\\s*","");
+        String header=enchant.getTier().getColor()+"▪ "+enchant.getName(language)
+                +" &7("+enchant.getId()+") &fLv.1–"+enchant.getMaxLevel()
+                +" &8["+target+"]";
+        String detail="&7  └ "+enchant.getDescription(language);
+        return List.of(header,detail);
     }
     private void executeAdmin(CommandSender sender,String label,CommandPolicy.Entry entry,String[] args) {
         switch(entry.name()) {

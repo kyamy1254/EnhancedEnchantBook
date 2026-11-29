@@ -511,7 +511,17 @@ public class EnchantEventListener implements Listener {
     public void prepareFinalDeathDrops(EntityDeathEvent event) {
         Player killer=event.getEntity().getKiller();if(killer==null) return;
         var enchant=plugin.getRegistry().getEnchant("telepathy");
-        if(enchant!=null && enchant.isEnabled() && enchant.getLevel(killer.getInventory().getItemInMainHand())>0) deathDrops.arm(event,killer);
+        if(enchant==null || !enchant.isEnabled()) return;
+        ItemStack main=killer.getInventory().getItemInMainHand();
+        boolean hasTelepathy=enchant.getLevel(main)>0;
+        if(!hasTelepathy && event.getEntity().getLastDamageCause() instanceof EntityDamageByEntityEvent dmg
+                && dmg.getDamager() instanceof Projectile) {
+            ItemStack off=killer.getInventory().getItemInOffHand();
+            if((off.getType()==Material.BOW || off.getType()==Material.CROSSBOW) && enchant.getLevel(off)>0) {
+                hasTelepathy=true;
+            }
+        }
+        if(hasTelepathy) deathDrops.arm(event,killer);
     }
 
     private void finishDeathReward(DeathReward reward) {
@@ -614,7 +624,13 @@ public class EnchantEventListener implements Listener {
                 }).findFirst().orElse("");
 
         AbstractArrow originalArrow = event.getProjectile() instanceof AbstractArrow arrow ? arrow : null;
-        ItemStack originalAmmo = originalArrow == null ? null : originalArrow.getItemStack().clone();
+        ItemStack originalAmmo = originalArrow == null ? null
+                : (!keepSpecialAmmo && (event.getConsumable() == null || event.getConsumable().getType() == Material.ARROW))
+                ? new ItemStack(Material.ARROW)
+                : originalArrow.getItemStack().clone();
+        final AbstractArrow.PickupStatus originalPickup = originalArrow != null
+                ? originalArrow.getPickupStatus()
+                : AbstractArrow.PickupStatus.DISALLOWED;
         double originalDamage = originalArrow != null ? originalArrow.getDamage() : 0;
         boolean originalCritical = originalArrow != null && originalArrow.isCritical();
         Vector originalVelocity = originalArrow != null ? originalArrow.getVelocity().clone() : null;
@@ -731,8 +747,11 @@ public class EnchantEventListener implements Listener {
                         if (originalArrow.hasMetadata("eeb_levitation_lv")) {
                             extra.setMetadata("eeb_levitation_lv", new FixedMetadataValue(plugin, originalArrow.getMetadata("eeb_levitation_lv").get(0).asInt()));
                         }
-                        // バーストの追加矢は回収不可 (Multishot同様、矢の錬成・無限増殖防止)
-                        extra.setPickupStatus(AbstractArrow.PickupStatus.CREATIVE_ONLY);
+                        // バーストは追加発射ごとに弾薬を消費するため、元弾の回収設定を引き継ぐ（無限弓・マルチショット側面弾の回収不可も維持）
+                        AbstractArrow.PickupStatus extraPickup = settings().getInt("enchantments.burst.extra-ammo-per-volley", 1) > 0
+                                ? originalPickup
+                                : AbstractArrow.PickupStatus.CREATIVE_ONLY;
+                        extra.setPickupStatus(extraPickup);
                         AbstractArrow projectile = shotEffect.equals("harpoon_shot")
                                 ? harpoons.replace(extra, settings().getDouble("enchantments.harpoon_shot.speed",3), event) : extra;
                         projectile.setMetadata("eeb_rapid_shot", new FixedMetadataValue(plugin,true));

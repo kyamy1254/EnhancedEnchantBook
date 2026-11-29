@@ -19,8 +19,8 @@ public final class DeathDropCollector implements Listener {
     private boolean scheduled, warned;
     private record Pending(EntityDeathEvent event,Player receiver,Item item) {}
     private static final class Spawn {
-        final EntityDeathEvent event; final Player receiver; final ItemStack expected; boolean claimed;
-        Spawn(EntityDeathEvent event,Player receiver,ItemStack expected) { this.event=event;this.receiver=receiver;this.expected=expected; }
+        final EntityDeathEvent event; final Player receiver; boolean claimed;
+        Spawn(EntityDeathEvent event,Player receiver) { this.event=event;this.receiver=receiver; }
     }
     public DeathDropCollector(EnhancedEnchantBookPlugin plugin,Consumer<Player> pickupSound) {
         this.plugin=plugin;this.pickupSound=pickupSound;
@@ -37,15 +37,19 @@ public final class DeathDropCollector implements Listener {
         throw new NoSuchFieldException("Native death-drop backing list is unavailable");
     }
     /** The Bukkit drop list and every stack stay untouched; only native spawn callbacks are decorated. */
-    @SuppressWarnings("unchecked") public boolean arm(EntityDeathEvent event,Player receiver) {
+    public boolean arm(EntityDeathEvent event,Player receiver) {
         if(!Bukkit.isPrimaryThread() || event.isCancelled() || event.getDrops().isEmpty()) return false;
+        if(armNativeBridge(event,receiver)) return true;
+        return collectDirectly(event,receiver,pickupSound);
+    }
+    @SuppressWarnings("unchecked") private boolean armNativeBridge(EntityDeathEvent event,Player receiver) {
         try {
             Object handle=event.getEntity().getClass().getMethod("getHandle").invoke(event.getEntity());
             List<Object> drops=(List<Object>)nativeDrops(event.getDrops());
             Class<?> type=Class.forName("net.minecraft.world.entity.Entity$DefaultDrop");
             Method stackMethod=type.getMethod("stack"),itemMethod=type.getMethod("item"),consumerMethod=type.getMethod("dropConsumer");
             if(drops.size()!=event.getDrops().size()) return false;
-            for(int i=0;i<drops.size();i++) if(drops.get(i)==null || stackMethod.invoke(drops.get(i))!=event.getDrops().get(i)) return false;
+            for(int i=0;i<drops.size();i++) if(drops.get(i)==null || !Objects.equals(stackMethod.invoke(drops.get(i)),event.getDrops().get(i))) return false;
             Class<?> nativeItem=Class.forName("net.minecraft.world.item.Item");
             Class<?> nativeStack=Class.forName("net.minecraft.world.item.ItemStack");
             Constructor<?> constructor=type.getConstructor(nativeItem,ItemStack.class,Consumer.class);
@@ -58,7 +62,7 @@ public final class DeathDropCollector implements Listener {
                 Consumer<Object> previous=(Consumer<Object>)consumerMethod.invoke(original);
                 boolean nativeConsumer=previous!=null && itemMethod.invoke(original)==item;
                 Consumer<Object> consumer=argument -> {
-                    Spawn context=new Spawn(event,receiver,stack.clone());spawning.push(context);
+                    Spawn context=new Spawn(event,receiver);spawning.push(context);
                     try {
                         if(nativeConsumer) previous.accept(argument);
                         else {
@@ -77,12 +81,41 @@ public final class DeathDropCollector implements Listener {
             for(int i=0;i<decorated.size();i++) drops.set(i,decorated.get(i));
             return true;
         } catch(ReflectiveOperationException | RuntimeException exception) {
-            if(!warned) { warned=true;plugin.getLogger().warning("Death-drop collection bridge unavailable; preserving normal drops: "+exception); }
+            if(!warned) { warned=true;plugin.getLogger().warning("Death-drop collection bridge unavailable; falling back to direct Bukkit drop collection: "+exception); }
             return false;
         }
     }
+    /** Pure Bukkit fallback when the native drop bridge is unavailable or bypassed. */
+    static boolean collectDirectly(EntityDeathEvent event,Player receiver,Consumer<Player> pickupSound) {
+        if(event.isCancelled() || !receiver.isOnline() || receiver.isDead()
+                || !receiver.getWorld().equals(event.getEntity().getWorld())) return false;
+        List<ItemStack> drops=event.getDrops();
+        if(drops.isEmpty()) return false;
+        boolean collectedAny=false;
+        List<ItemStack> remainders=new ArrayList<>();
+        Iterator<ItemStack> it=drops.iterator();
+        while(it.hasNext()) {
+            ItemStack stack=it.next();
+            if(stack==null || stack.getAmount()<=0 || switch(stack.getType()) { case AIR,CAVE_AIR,VOID_AIR -> true; default -> false; }) continue;
+            int before=stack.getAmount();
+            Map<Integer,ItemStack> rest=receiver.getInventory().addItem(stack.clone());
+            int after=rest.values().stream().mapToInt(ItemStack::getAmount).sum();
+            if(after<before) {
+                collectedAny=true;
+                it.remove();
+                if(after>0) {
+                    ItemStack remainder=stack.clone();
+                    remainder.setAmount(after);
+                    remainders.add(remainder);
+                }
+            }
+        }
+        if(!remainders.isEmpty()) drops.addAll(remainders);
+        if(collectedAny && pickupSound!=null) pickupSound.accept(receiver);
+        return collectedAny;
+    }
     private void claim(Spawn context,Item item) {
-        if(context.claimed) return;
+        if(context.claimed || item==null) return;
         context.claimed=true;
         pending.putIfAbsent(item.getUniqueId(),new Pending(context.event,context.receiver,item));
         if(!scheduled) { scheduled=true;Bukkit.getScheduler().runTask(plugin,this::flush); }
@@ -92,14 +125,13 @@ public final class DeathDropCollector implements Listener {
         Spawn context=spawning.peek();
         if(context!=null && event.getEntity().getUniqueId().equals(context.event.getEntity().getUniqueId())) claim(context,event.getItemDrop());
     }
-    @EventHandler(priority=EventPriority.LOWEST,ignoreCancelled=true)
+    @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
     public void onItemSpawn(ItemSpawnEvent event) {
         Spawn context=spawning.peek();
-        // Player death callbacks do not always emit EntityDropItemEvent. Match only the one
-        // new stack created inside this exact native drop callback; never scan nearby items.
-        if(context!=null && context.event.getEntity() instanceof Player && !context.claimed
-                && event.getEntity().getWorld().equals(context.event.getEntity().getWorld())
-                && event.getEntity().getItemStack().equals(context.expected)) claim(context,event.getEntity());
+        // Match only items spawned synchronously inside the active native drop callback on the same world.
+        if(context!=null && !context.claimed && event.getEntity().getWorld().equals(context.event.getEntity().getWorld())) {
+            claim(context,event.getEntity());
+        }
     }
     public void flush() {
         scheduled=false;
