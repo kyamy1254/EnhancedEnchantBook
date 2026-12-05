@@ -9,6 +9,9 @@ public final class RangedConflicts {
     private static final Set<String> GRAPPLER_CONFLICTS = Set.of(
             "burst", "bomb_shot", "poison_shot", "frozen_shot", "harpoon_shot",
             "trajectory_view", "recoil", "levitation_arrow");
+    private static final Set<String> OVERLOAD_CONFLICTS = Set.of(
+            "auto_shot", "burst", "grappler", "bomb_shot", "poison_shot",
+            "frozen_shot", "harpoon_shot", "recoil", "levitation_arrow");
     private RangedConflicts() {}
     public static Set<String> forEnchant(String id) {
         Set<String> result = new LinkedHashSet<>();
@@ -22,6 +25,8 @@ public final class RangedConflicts {
         if(id.equals("homing_shot") || id.equals("harpoon_shot")) result.add("trajectory_view");
         if (id.equals("grappler")) result.addAll(GRAPPLER_CONFLICTS);
         if (GRAPPLER_CONFLICTS.contains(id)) result.add("grappler");
+        if (id.equals("overload")) result.addAll(OVERLOAD_CONFLICTS);
+        if (OVERLOAD_CONFLICTS.contains(id)) result.add("overload");
         return Set.copyOf(result);
     }
 
@@ -29,6 +34,9 @@ public final class RangedConflicts {
     public static Set<String> vanillaForEnchant(String id) {
         if ("auto_shot".equals(id)) {
             return Set.of("quick_charge");
+        }
+        if ("overload".equals(id)) {
+            return Set.of("quick_charge", "multishot");
         }
         return Set.of();
     }

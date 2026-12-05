@@ -156,6 +156,24 @@ public class DatapackExporter {
         for (String conflict : enchant.getConflicts()) exclusive.add(CustomEnchant.NAMESPACE + ":" + conflict);
         for (String vanillaConflict : enchant.getVanillaConflicts()) exclusive.add("minecraft:" + vanillaConflict);
 
+        String effectsSection = "";
+        if ("overload".equals(id)) {
+            double extraCharge = Math.max(0.25, Math.min(30.0,
+                    enchantmentsConfig.getDouble("enchantments.overload.extra-charge-seconds", 3.75)));
+            effectsSection = String.format(Locale.ROOT, """
+                    ,
+                      "effects": {
+                        "minecraft:crossbow_charge_time": {
+                          "type": "minecraft:add",
+                          "value": {
+                            "type": "minecraft:linear",
+                            "base": %.4f,
+                            "per_level_above_first": 0.0
+                          }
+                        }
+                      }""", extraCharge);
+        }
+
         return String.format("""
                 {
                   "description": {
@@ -178,11 +196,11 @@ public class DatapackExporter {
                   "anvil_cost": 4,
                   "slots": [
                     "any"
-                  ]
+                  ]%s
                 }
                 """, id, new com.google.gson.Gson().toJson(name), targetTag, targetTag,
                 exclusive.stream().map(c -> "\"" + c + "\"")
-                        .collect(java.util.stream.Collectors.joining(",")), Math.max(1,tier.getDefaultWeight()/20), maxLvl);
+                        .collect(java.util.stream.Collectors.joining(",")), Math.max(1,tier.getDefaultWeight()/20), maxLvl, effectsSection);
     }
 
     private String getSupportedItemTag(String id) {
@@ -292,8 +310,8 @@ public class DatapackExporter {
         sb.append("give @s tipped_arrow[potion_contents={potion:\"minecraft:healing\"}] 16\n");
         sb.append("give @s firework_rocket[fireworks={flight_duration:1,explosions:[{shape:\"large_ball\",colors:[I;16711680,16753920],has_trail:true}]}] 32\n\n");
 
-        // 全35種のエンチャント本
-        sb.append("# 全35種カスタムエンチャント本\n");
+        // 全37種のエンチャント本
+        sb.append("# 全37種カスタムエンチャント本\n");
         for (CustomEnchant enchant : enchants) {
             sb.append("give @s enchanted_book[stored_enchantments={\"enhancedenchantbook:")
                     .append(enchant.getId()).append("\":")

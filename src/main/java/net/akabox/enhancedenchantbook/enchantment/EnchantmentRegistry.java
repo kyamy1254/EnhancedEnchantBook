@@ -32,6 +32,7 @@ public class EnchantmentRegistry {
 
         // 採掘・採取系 (Mining & Gathering)
         register(new WideMiningEnchant(plugin));
+        register(new VeinMiningEnchant(plugin));
         register(new SmeltingTouchEnchant(plugin));
         register(new TelepathyEnchant(plugin));
         register(new ExperienceBoostEnchant(plugin));
@@ -67,6 +68,7 @@ public class EnchantmentRegistry {
         register(new RecoilEnchant(plugin));
         register(new LevitationArrowEnchant(plugin));
         register(new GrapplerEnchant(plugin));
+        register(new OverloadEnchant(plugin));
 
         // 防具・機動力系 (Armor & Mobility)
         register(new AgilityEnchant(plugin));

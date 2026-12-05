@@ -51,6 +51,7 @@ public class WideMiningEnchant extends CustomEnchant {
                 "ツルハシまたはシャベルで採掘時に3x3範囲のブロックを一括破壊します。",
                 "Mines a 3x3 area of blocks simultaneously when using a pickaxe or shovel.",
                 1, EnchantmentTier.RARE);
+        addConflict("vein_mining");
     }
 
     @Override

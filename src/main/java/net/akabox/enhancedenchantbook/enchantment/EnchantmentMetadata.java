@@ -30,6 +30,8 @@ public final class EnchantmentMetadata {
         // 採掘・採取・林業系 (MINING)
         register(map, "wide_mining", EnchantmentCategory.MINING, "#enhancedenchantbook:pickaxes_and_shovels",
                 "適用対象: ツルハシ, シャベル", "Applicable: Pickaxe, Shovel");
+        register(map, "vein_mining", EnchantmentCategory.MINING, "#minecraft:pickaxes",
+                "適用対象: ツルハシ", "Applicable: Pickaxe");
         register(map, "smelting_touch", EnchantmentCategory.MINING, "#enhancedenchantbook:smelting_tools",
                 "適用対象: ツルハシ", "Applicable: Pickaxe");
         register(map, "telepathy", EnchantmentCategory.MINING, "#enhancedenchantbook:tools_and_weapons",
@@ -89,6 +91,8 @@ public final class EnchantmentMetadata {
         register(map, "levitation_arrow", EnchantmentCategory.RANGED, "#enhancedenchantbook:ranged_weapons",
                 "適用対象: 弓, クロスボウ", "Applicable: Bow, Crossbow");
         register(map, "grappler", EnchantmentCategory.RANGED, "#minecraft:enchantable/crossbow",
+                "適用対象: クロスボウ", "Applicable: Crossbow");
+        register(map, "overload", EnchantmentCategory.RANGED, "#minecraft:enchantable/crossbow",
                 "適用対象: クロスボウ", "Applicable: Crossbow");
 
         // 防具・機動力系 (ARMOR)

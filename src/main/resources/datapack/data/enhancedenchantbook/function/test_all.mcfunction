@@ -41,6 +41,7 @@ give @s bow[custom_name={text:"[EEB検証] 浮遊弾 Lv2"},enchantments={"enhanc
 give @s crossbow[custom_name={text:"[EEB検証] 浮遊弾 + 自動装填"},enchantments={"enhancedenchantbook:auto_shot":3,"enhancedenchantbook:levitation_arrow":2}] 1
 give @s crossbow[custom_name={text:"[EEB検証] グラップラー Lv3"},enchantments={"enhancedenchantbook:grappler":3}] 1
 give @s crossbow[custom_name={text:"[EEB検証] グラップラー + 自動装填"},enchantments={"enhancedenchantbook:auto_shot":3,"enhancedenchantbook:grappler":3}] 1
+give @s crossbow[custom_name={text:"[EEB検証] オーバーロード"},enchantments={"enhancedenchantbook:overload":1,"minecraft:piercing":4}] 1
 give @s netherite_helmet[enchantments={"enhancedenchantbook:night_vision":1}] 1
 give @s netherite_leggings 1
 give @s netherite_boots[enchantments={"enhancedenchantbook:agility":2,"enhancedenchantbook:leaping":2,"enhancedenchantbook:antigravity":1,"enhancedenchantbook:flight":1}] 1
@@ -49,8 +50,9 @@ give @s spectral_arrow 16
 give @s tipped_arrow[potion_contents={potion:"minecraft:healing"}] 16
 give @s firework_rocket[fireworks={flight_duration:1,explosions:[{shape:"large_ball",colors:[I;16711680,16753920],has_trail:true}]}] 32
 
-# 全35種カスタムエンチャント本
+# 全37種カスタムエンチャント本
 give @s enchanted_book[stored_enchantments={"enhancedenchantbook:wide_mining":1}] 1
+give @s enchanted_book[stored_enchantments={"enhancedenchantbook:vein_mining":3}] 1
 give @s enchanted_book[stored_enchantments={"enhancedenchantbook:smelting_touch":1}] 1
 give @s enchanted_book[stored_enchantments={"enhancedenchantbook:telepathy":1}] 1
 give @s enchanted_book[stored_enchantments={"enhancedenchantbook:experience_boost":3}] 1
@@ -78,6 +80,7 @@ give @s enchanted_book[stored_enchantments={"enhancedenchantbook:supercharge":3}
 give @s enchanted_book[stored_enchantments={"enhancedenchantbook:recoil":3}] 1
 give @s enchanted_book[stored_enchantments={"enhancedenchantbook:levitation_arrow":2}] 1
 give @s enchanted_book[stored_enchantments={"enhancedenchantbook:grappler":3}] 1
+give @s enchanted_book[stored_enchantments={"enhancedenchantbook:overload":1}] 1
 give @s enchanted_book[stored_enchantments={"enhancedenchantbook:agility":2}] 1
 give @s enchanted_book[stored_enchantments={"enhancedenchantbook:leaping":2}] 1
 give @s enchanted_book[stored_enchantments={"enhancedenchantbook:antigravity":1}] 1

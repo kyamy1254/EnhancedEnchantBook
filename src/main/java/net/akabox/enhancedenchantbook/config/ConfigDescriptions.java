@@ -411,10 +411,13 @@ public final class ConfigDescriptions {
                     "[" + enchantLabel + "] Lv1基準の最大射程（ブロック）。",
                     "[" + enchantLabel + "] Base maximum grapple range at Lv1 (blocks)."
             );
-            case "arrow-speed" -> new LocalizedText(
-                    "[" + enchantLabel + "] 発射するアンカー矢の初速倍率。",
-                    "[" + enchantLabel + "] Anchor arrow launch speed multiplier."
-            );
+            case "arrow-speed" -> "overload".equals(enchantId)
+                    ? new LocalizedText(
+                            "[" + enchantLabel + "] 連射される矢の初速倍率。",
+                            "[" + enchantLabel + "] Initial launch speed of barrage arrows.")
+                    : new LocalizedText(
+                            "[" + enchantLabel + "] 発射するアンカー矢の初速倍率。",
+                            "[" + enchantLabel + "] Anchor arrow launch speed multiplier.");
             case "failure-cooldown-ticks" -> new LocalizedText(
                     "[" + enchantLabel + "] 範囲外・不発時のクロスボウ再使用クールダウン（tick）。",
                     "[" + enchantLabel + "] Cooldown ticks applied when grappling fails or exceeds range."
@@ -454,6 +457,34 @@ public final class ConfigDescriptions {
             case "health-per-level" -> new LocalizedText(
                     "[" + enchantLabel + "] 1レベルごとに増加する最大HP値（2.0でハート1個分）。",
                     "[" + enchantLabel + "] Max health added per level (2.0 = 1 heart)."
+            );
+            case "include-ancient-debris" -> new LocalizedText(
+                    "[" + enchantLabel + "] ネザーの古代の残骸も鉱脈採掘の対象に含めるか。",
+                    "[" + enchantLabel + "] Whether to include Ancient Debris in vein mining."
+            );
+            case "extra-charge-seconds" -> new LocalizedText(
+                    "[" + enchantLabel + "] クロスボウの標準装填時間（1.25秒）に加算するチャージ秒数（要再起動）。",
+                    "[" + enchantLabel + "] Extra crossbow charge seconds added to 1.25s base (restart required)."
+            );
+            case "max-arrows" -> new LocalizedText(
+                    "[" + enchantLabel + "] 1回の装填で一括装填できる最大矢本数（初弾含む）。",
+                    "[" + enchantLabel + "] Maximum total arrows loaded per charge (including initial arrow)."
+            );
+            case "shots-per-tick" -> new LocalizedText(
+                    "[" + enchantLabel + "] 連射1回（interval-ticks ごと）に同時発射する矢の本数。",
+                    "[" + enchantLabel + "] Arrows fired per barrage interval tick."
+            );
+            case "interval-ticks" -> new LocalizedText(
+                    "[" + enchantLabel + "] ガトリング連射の発射間隔（tick）。",
+                    "[" + enchantLabel + "] Interval in ticks between barrage volleys."
+            );
+            case "durability-every-n-arrows" -> new LocalizedText(
+                    "[" + enchantLabel + "] 追加連射でクロスボウ耐久を1消費する発射本数間隔。",
+                    "[" + enchantLabel + "] Consume 1 durability every N fired barrage arrows."
+            );
+            case "arrow-lifetime-ticks" -> new LocalizedText(
+                    "[" + enchantLabel + "] 発射された連射矢が自動消滅するまでの寿命（tick）。",
+                    "[" + enchantLabel + "] Despawn lifetime in ticks for barrage arrows."
             );
             default -> describeParameterizedEnchantmentSetting(enchantLabel, param, defaults, yamlPath);
         };
@@ -553,6 +584,10 @@ public final class ConfigDescriptions {
                 case "speed-multiplier" -> new LocalizedText(
                         "[" + enchantLabel + "] Lv." + lv + " の盾構え中移動速度回復倍率（4.0で通常歩行相当）。",
                         "[" + enchantLabel + "] Shield blocking speed multiplier at Lv." + lv + " (4.0 ≈ normal speed)."
+                );
+                case "max-blocks" -> new LocalizedText(
+                        "[" + enchantLabel + "] Lv." + lv + " の1回あたり最大連鎖採掘ブロック数。",
+                        "[" + enchantLabel + "] Maximum connected ore blocks mined per activation at Lv." + lv + "."
                 );
                 default -> null;
             };

@@ -36,7 +36,7 @@ class DatapackIntegrityTest {
         assertEquals("EnhancedEnchantBook/enhanced_enchantments", exporter.getDatapackPackName());
         assertTrue(exporter.getDatapackDir().toPath().startsWith(data));
         Path definitions = exporter.getDatapackDir().toPath().resolve("data/enhancedenchantbook/enchantment");
-        try (var paths = Files.list(definitions)) { assertEquals(35, paths.count()); }
+        try (var paths = Files.list(definitions)) { assertEquals(37, paths.count()); }
         assertFalse(Files.exists(exporter.getDatapackDir().toPath().resolve("data/rppacks/enchantment")));
         try (var paths = Files.walk(exporter.getDatapackDir().toPath())) {
             for (Path path : paths.filter(p -> p.toString().endsWith(".json")).toList()) {
@@ -72,9 +72,21 @@ class DatapackIntegrityTest {
         try(var paths=Files.walk(exporter.getDatapackDir().toPath().resolve("data"))) {
             var definitions=paths.filter(p->p.toString().contains("enchantment") && p.getFileName().toString().endsWith(".json")
                     && !p.toString().contains("tags")).toList();
-            assertEquals(35,definitions.size());
+            assertEquals(37,definitions.size());
             assertTrue(definitions.stream().allMatch(p->p.getParent().getParent().getFileName().toString().equals("enhancedenchantbook")));
         }
+        var overloadJson = json(exporter, "data/enhancedenchantbook/enchantment/overload.json");
+        var chargeTime = overloadJson.getAsJsonObject("effects")
+                .getAsJsonObject("minecraft:crossbow_charge_time");
+        assertEquals("minecraft:add", chargeTime.get("type").getAsString());
+        assertEquals(3.75, chargeTime.getAsJsonObject("value").get("base").getAsDouble(), 1e-6);
+
+        var veinExclusive = json(exporter, "data/enhancedenchantbook/enchantment/vein_mining.json")
+                .getAsJsonArray("exclusive_set").toString();
+        assertTrue(veinExclusive.contains("enhancedenchantbook:wide_mining"));
+        var wideExclusive = json(exporter, "data/enhancedenchantbook/enchantment/wide_mining.json")
+                .getAsJsonArray("exclusive_set").toString();
+        assertTrue(wideExclusive.contains("enhancedenchantbook:vein_mining"));
     }
 
     @Test void repeatedExportIsUnchangedAndConfigEditsAreDetected() throws IOException {
@@ -96,7 +108,7 @@ class DatapackIntegrityTest {
         var exporter = exporter(new YamlConfiguration(), enchants);
         exporter.exportDatapack();
         var tag = json(exporter, "data/minecraft/tags/enchantment/in_enchanting_table.json").getAsJsonArray("values");
-        assertEquals(33, tag.size());
+        assertEquals(35, tag.size());
         assertFalse(tag.toString().contains("agility"));
         assertFalse(tag.toString().contains("soulbound"));
         assertNotNull(json(exporter, "data/enhancedenchantbook/enchantment/agility.json"));
@@ -152,6 +164,8 @@ class DatapackIntegrityTest {
         assertEquals("#enhancedenchantbook:shields", json(exporter, "data/enhancedenchantbook/enchantment/light_shield.json").get("supported_items").getAsString());
         assertEquals("#minecraft:foot_armor", json(exporter, "data/enhancedenchantbook/enchantment/flight.json").get("supported_items").getAsString());
         assertEquals("#minecraft:chest_armor", json(exporter, "data/enhancedenchantbook/enchantment/health_boost.json").get("supported_items").getAsString());
+        assertEquals("#minecraft:pickaxes", json(exporter, "data/enhancedenchantbook/enchantment/vein_mining.json").get("supported_items").getAsString());
+        assertEquals("#minecraft:enchantable/crossbow", json(exporter, "data/enhancedenchantbook/enchantment/overload.json").get("supported_items").getAsString());
         var mowingItems=json(exporter,"data/enhancedenchantbook/tags/item/mowing_tools.json").getAsJsonArray("values");
         assertEquals(1,mowingItems.size());assertEquals("#minecraft:hoes",mowingItems.get(0).getAsString());
         assertEquals("#enhancedenchantbook:leaping_armor", json(exporter, "data/enhancedenchantbook/enchantment/leaping.json").get("supported_items").getAsString());
@@ -186,7 +200,7 @@ class DatapackIntegrityTest {
         assertFalse(grapplerExclusive.contains("enhancedenchantbook:auto_shot"));
         assertFalse(grapplerExclusive.contains("minecraft:quick_charge"));
         String function=Files.readString(exporter.getDatapackDir().toPath().resolve("data/enhancedenchantbook/function/test_all.mcfunction"));
-        assertEquals(29,function.lines().filter(s->s.startsWith("give @s bow[") || s.startsWith("give @s crossbow[")).count());
+        assertEquals(30,function.lines().filter(s->s.startsWith("give @s bow[") || s.startsWith("give @s crossbow[")).count());
         var pattern=java.util.regex.Pattern.compile("\"enhancedenchantbook:([a-z_]+)\":(\\d+)");
         for(String line:function.lines().filter(s->s.startsWith("give @s ") && !s.contains("enchanted_book[")).toList()) {
             String material=line.substring("give @s ".length()).split("[\\[ ]",2)[0];

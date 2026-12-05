@@ -17,6 +17,7 @@ import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.meta.CrossbowMeta;
 import org.bukkit.enchantments.Enchantment;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.*;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
@@ -62,6 +63,7 @@ public class EnchantEventListener implements Listener {
     private final Map<UUID,Integer> deflectionReady = new HashMap<>();
     private final ProjectileDamage projectileDamage;
     private final BurstBudget burstBudget;
+    private final CrossbowAmmoStorage crossbowAmmoStorage;
     private final ShieldDefense shieldDefense;
     private final Set<Projectile> counterProjectiles = new HashSet<>();
     private record PotionApplication(UUID player, PotionEffect effect) {}
@@ -102,8 +104,11 @@ public class EnchantEventListener implements Listener {
     private final BlockDropCollector blockDrops;
     private final RapidFireworks rapidFireworks;
     private final Map<UUID, BukkitRunnable> fellingTasks = new HashMap<>();
+    private final Map<UUID, BukkitRunnable> veinMiningTasks = new HashMap<>();
+    private final Map<UUID, OverloadSession> overloadSessions = new HashMap<>();
     private final Map<String, Long> reloadRequests = new HashMap<>();
     private final Map<UUID, Long> fellingMessages = new HashMap<>();
+    private final Map<UUID, Long> veinMiningMessages = new HashMap<>();
     private final Set<UUID> freeBreaks = new HashSet<>();
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onToolDamage(org.bukkit.event.player.PlayerItemDamageEvent event) {
@@ -131,15 +136,32 @@ public class EnchantEventListener implements Listener {
         BukkitRunnable task = fellingTasks.remove(player.getUniqueId());
         if (task != null) task.cancel();
     }
+    private void stopVeinMining(Player player) {
+        BukkitRunnable task = veinMiningTasks.remove(player.getUniqueId());
+        if (task != null) task.cancel();
+    }
+    private void stopOverload(Player player, boolean refund, boolean notify) {
+        OverloadSession session = overloadSessions.get(player.getUniqueId());
+        if (session != null) {
+            session.stop(refund, notify);
+        }
+    }
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onHeldChange(PlayerItemHeldEvent event) {
         stopFelling(event.getPlayer());
+        stopVeinMining(event.getPlayer());
+        OverloadSession overload = overloadSessions.get(event.getPlayer().getUniqueId());
+        if (overload != null && overload.hand == EquipmentSlot.HAND && event.getNewSlot() != overload.slot) {
+            overload.stop(true, true);
+        }
         reloadRequests.keySet().removeIf(key->key.startsWith(event.getPlayer().getUniqueId()+":"+EquipmentSlot.HAND+":"));
         migrateInventoryShields(event.getPlayer().getInventory());
     }
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onHandSwap(PlayerSwapHandItemsEvent event) {
         stopFelling(event.getPlayer());
+        stopVeinMining(event.getPlayer());
+        stopOverload(event.getPlayer(), true, true);
         reloadRequests.keySet().removeIf(key->key.startsWith(event.getPlayer().getUniqueId()+":"));
         migrateInventoryShields(event.getPlayer().getInventory());
     }
@@ -168,6 +190,7 @@ public class EnchantEventListener implements Listener {
         this.plugin = plugin;
         this.projectileDamage = new ProjectileDamage(plugin);
         this.burstBudget = new BurstBudget(plugin);
+        this.crossbowAmmoStorage = new CrossbowAmmoStorage(plugin);
         this.shieldDefense = new ShieldDefense(plugin);
         this.rapidArrows = new RapidArrows(plugin);
         this.harpoons = new HarpoonProjectiles(plugin,rapidArrows);
@@ -238,17 +261,26 @@ public class EnchantEventListener implements Listener {
             });
         }
         if (processingPlayers.contains(player.getUniqueId())) return;
-        boolean hasArea = List.of("wide_mining", "lumberjack", "wide_harvesting", "wide_mowing").stream()
+        boolean hasArea = List.of("wide_mining", "vein_mining", "lumberjack", "wide_harvesting", "wide_mowing").stream()
                 .map(id -> plugin.getRegistry().getEnchant(id)).anyMatch(enchant -> enchant != null && enchant.isEnabled() && enchant.getLevel(tool) > 0);
         if (!hasArea) return;
         String identity = ToolIdentity.identify(tool);
         int slot = player.getInventory().getHeldItemSlot();
         BlockFace face = resolveMiningFace(player, block, lastMineClicks);
+        boolean preferredTool = block.isPreferredTool(tool);
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (event.isCancelled() || !validTool(player, identity, slot, block.getWorld())) return;
             ItemStack current = player.getInventory().getItemInMainHand();
+            VeinMiningEnchant vein = (VeinMiningEnchant) plugin.getRegistry().getEnchant("vein_mining");
+            boolean includeAncient = settings().getBoolean("enchantments.vein_mining.include-ancient-debris", true);
+            boolean veinTarget = vein != null && vein.isEnabled() && vein.getLevel(current) > 0
+                    && preferredTool && VeinMiningEnchant.isOre(original, includeAncient);
+            if (veinTarget) {
+                handleVeinMining(player, current, block, vein, original);
+            }
+            if (!validTool(player, identity, slot, block.getWorld())) return;
             WideMiningEnchant mining = (WideMiningEnchant) plugin.getRegistry().getEnchant("wide_mining");
-            if (mining != null && mining.isEnabled() && mining.getLevel(current) > 0
+            if (!veinTarget && mining != null && mining.isEnabled() && mining.getLevel(current) > 0
                     && (mining.isPickaxeTarget(original) || mining.isShovelTarget(original)))
                 handleWideMining(player, current, block, mining, face, original);
             if (!validTool(player, identity, slot, block.getWorld())) return;
@@ -716,15 +748,119 @@ public class EnchantEventListener implements Listener {
     }
 
     // =========================================================================
-    // 5. 射撃系 (auto_shot, burst, bomb_shot, poison_shot, frozen_shot, harpoon_shot)
+    // 5. 射撃系 (auto_shot, burst, overload, bomb_shot, poison_shot, frozen_shot, harpoon_shot)
     // =========================================================================
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onLoadCrossbow(io.papermc.paper.event.entity.EntityLoadCrossbowEvent event) {
+        if (!(event.getEntity() instanceof Player player)) return;
+        ItemStack crossbow = event.getCrossbow();
+        if (crossbow.getType() != Material.CROSSBOW) return;
+
+        ItemStack ammoSample = findVanillaLoadAmmoSample(player, event.shouldConsumeItem());
+        OverloadEnchant overload = (OverloadEnchant) plugin.getRegistry().getEnchant("overload");
+        if (overload != null && overload.isEnabled() && overload.getLevel(crossbow) > 0) {
+            if (ammoSample == null) return;
+            if (!CrossbowAmmoStorage.isArrowAmmo(ammoSample.getType())) {
+                event.setCancelled(true);
+                sendActionBarMessage(player, plugin.getConfigManager().getMessage("overload-no-firework"));
+                return;
+            }
+            int maxExtra = Math.max(0, overload.getMaxArrows() - 1);
+            boolean paidWithAmmo = player.getGameMode() != GameMode.CREATIVE && event.shouldConsumeItem();
+            int extra;
+            if (!paidWithAmmo) {
+                extra = maxExtra;
+            } else {
+                int total = BurstBudget.countMatchingAmmo(player.getInventory(), ammoSample);
+                int want = CrossbowAmmoStorage.computeExtraTake(total, 1, maxExtra);
+                extra = BurstBudget.consumeMatchingAmmo(player.getInventory(), ammoSample, want);
+            }
+            String loadToken = UUID.randomUUID().toString();
+            ItemMeta meta = crossbow.getItemMeta();
+            if (meta != null) {
+                crossbowAmmoStorage.writePrepaidOverload(meta, extra, ammoSample, loadToken, paidWithAmmo);
+                crossbow.setItemMeta(meta);
+            }
+            ToolIdentity.identify(crossbow);
+            EquipmentSlot loadHand = event.getHand();
+            int loadedSlot = player.getInventory().getHeldItemSlot();
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (event.isCancelled() || !player.isOnline()) return;
+                if (loadHand == EquipmentSlot.HAND && player.getInventory().getHeldItemSlot() != loadedSlot) return;
+                ItemStack live = loadHand == EquipmentSlot.OFF_HAND
+                        ? player.getInventory().getItemInOffHand()
+                        : player.getInventory().getItemInMainHand();
+                if (live.getType() != Material.CROSSBOW || !(live.getItemMeta() instanceof CrossbowMeta liveMeta)
+                        || !liveMeta.hasChargedProjectiles()) return;
+                ToolIdentity.identify(live);
+                CrossbowAmmoStorage.OverloadPayload existing = crossbowAmmoStorage.readPrepaidOverload(live);
+                if (existing == null || !loadToken.equals(existing.token())) {
+                    ItemMeta refreshed = live.getItemMeta();
+                    if (refreshed != null) {
+                        crossbowAmmoStorage.writePrepaidOverload(refreshed, extra, ammoSample, loadToken, paidWithAmmo);
+                        live.setItemMeta(refreshed);
+                    }
+                }
+            });
+            String loadedMsg = plugin.getConfigManager().getMessage("overload-loaded")
+                    .replace("{count}", Integer.toString(1 + extra));
+            sendActionBarMessage(player, loadedMsg);
+            return;
+        }
+
+        BurstEnchant burst = (BurstEnchant) plugin.getRegistry().getEnchant("burst");
+        if (burst != null && burst.isEnabled() && burst.getLevel(crossbow) > 0) {
+            int lvl = Math.min(3, burst.getLevel(crossbow));
+            int extraAmmoPerVolley = Math.max(0, settings().getInt("enchantments.burst.extra-ammo-per-volley", 1));
+            boolean paidWithAmmo = player.getGameMode() != GameMode.CREATIVE && event.shouldConsumeItem() && extraAmmoPerVolley > 0;
+            int prepaidVolleys;
+            if (!paidWithAmmo) {
+                prepaidVolleys = lvl;
+            } else if (ammoSample == null) {
+                prepaidVolleys = 0;
+            } else {
+                int total = BurstBudget.countMatchingAmmo(player.getInventory(), ammoSample);
+                CrossbowAmmoStorage.BurstPlan plan = CrossbowAmmoStorage.computeBurstTake(total, 1, lvl, extraAmmoPerVolley);
+                int taken = BurstBudget.consumeMatchingAmmo(player.getInventory(), ammoSample, plan.extraAmmoToConsume());
+                prepaidVolleys = Math.min(lvl, taken / extraAmmoPerVolley);
+            }
+            String loadToken = UUID.randomUUID().toString();
+            ItemMeta meta = crossbow.getItemMeta();
+            if (meta != null) {
+                crossbowAmmoStorage.writePrepaidBurst(meta, prepaidVolleys, loadToken, paidWithAmmo);
+                crossbow.setItemMeta(meta);
+            }
+            ToolIdentity.identify(crossbow);
+            EquipmentSlot loadHand = event.getHand();
+            int loadedSlot = player.getInventory().getHeldItemSlot();
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (event.isCancelled() || !player.isOnline()) return;
+                if (loadHand == EquipmentSlot.HAND && player.getInventory().getHeldItemSlot() != loadedSlot) return;
+                ItemStack live = loadHand == EquipmentSlot.OFF_HAND
+                        ? player.getInventory().getItemInOffHand()
+                        : player.getInventory().getItemInMainHand();
+                if (live.getType() != Material.CROSSBOW || !(live.getItemMeta() instanceof CrossbowMeta liveMeta)
+                        || !liveMeta.hasChargedProjectiles()) return;
+                ToolIdentity.identify(live);
+                CrossbowAmmoStorage.BurstTicket existing = crossbowAmmoStorage.readPrepaidBurst(live);
+                if (existing == null || !loadToken.equals(existing.token())) {
+                    ItemMeta refreshed = live.getItemMeta();
+                    if (refreshed != null) {
+                        crossbowAmmoStorage.writePrepaidBurst(refreshed, prepaidVolleys, loadToken, paidWithAmmo);
+                        live.setItemMeta(refreshed);
+                    }
+                }
+            });
+        }
+    }
+
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
     public void onShootBow(EntityShootBowEvent event) {
         if (!(event.getEntity() instanceof Player player)) return;
         ItemStack bow = event.getBow();
         if (bow == null || bow.getType().isAir()) return;
         if(event.getProjectile() instanceof AbstractArrow arrow) {
-            boolean rapid=java.util.stream.Stream.of("burst","auto_shot").anyMatch(id->{
+            boolean rapid=java.util.stream.Stream.of("burst","auto_shot","overload").anyMatch(id->{
                 CustomEnchant enchant=plugin.getRegistry().getEnchant(id);
                 return enchant!=null && enchant.isEnabled() && enchant.canEnchantItem(bow) && enchant.getLevel(bow)>0;
             });
@@ -806,13 +942,39 @@ public class EnchantEventListener implements Listener {
         }
 
         // 5.5 バースト (burst)
+        OverloadEnchant overloadCheck = (OverloadEnchant) plugin.getRegistry().getEnchant("overload");
+        boolean hasOverload = bow.getType() == Material.CROSSBOW && overloadCheck != null && overloadCheck.isEnabled() && overloadCheck.getLevel(bow) > 0;
         BurstEnchant burst = (BurstEnchant) plugin.getRegistry().getEnchant("burst");
-        if (burst != null && burst.isEnabled() && !shotEffect.equals("bomb_shot")) {
+        if (burst != null && burst.isEnabled() && !shotEffect.equals("bomb_shot") && !hasOverload) {
             int lvl = Math.min(3,burst.getLevel(bow));
             final double pveExtra=settings().getDouble("enchantments.burst.pve-damage-multiplier",.35);
             final double pvpExtra=settings().getDouble("enchantments.burst.pvp-damage-multiplier",.30);
             final ItemStack firedWeapon=bow.clone();
-            final java.util.function.IntPredicate budget=lvl>0?burstBudget.reserve(player,event):index->false;
+            final java.util.function.IntPredicate budget;
+            final boolean allowBurstPickup;
+            if (lvl <= 0) {
+                budget = index -> false;
+                allowBurstPickup = false;
+            } else if (bow.getType() == Material.CROSSBOW) {
+                final EquipmentSlot shotHand = event.getHand();
+                var reservation = burstBudget.reservePrepaid(player, event, () -> {
+                    CrossbowAmmoStorage.BurstTicket ticket = crossbowAmmoStorage.readPrepaidBurst(bow);
+                    if (ticket != null) {
+                        Bukkit.getScheduler().runTask(plugin, () -> {
+                            ItemStack held = shotHand == EquipmentSlot.OFF_HAND
+                                    ? player.getInventory().getItemInOffHand()
+                                    : player.getInventory().getItemInMainHand();
+                            crossbowAmmoStorage.clearPrepaidBurst(held, ticket.token());
+                        });
+                    }
+                    return ticket;
+                });
+                budget = reservation.budget();
+                allowBurstPickup = reservation.paidWithAmmo() && settings().getInt("enchantments.burst.extra-ammo-per-volley", 1) > 0;
+            } else {
+                budget = burstBudget.reserve(player, event);
+                allowBurstPickup = settings().getInt("enchantments.burst.extra-ammo-per-volley", 1) > 0;
+            }
             if (lvl>0 && event.getProjectile() instanceof Firework rocket) {
                 rocket.setMetadata("eeb_rapid_shot",new FixedMetadataValue(plugin,true));
                 var rocketMeta = rocket.getFireworkMeta().clone();
@@ -876,8 +1038,8 @@ public class EnchantEventListener implements Listener {
                         if (originalArrow.hasMetadata("eeb_levitation_lv")) {
                             extra.setMetadata("eeb_levitation_lv", new FixedMetadataValue(plugin, originalArrow.getMetadata("eeb_levitation_lv").get(0).asInt()));
                         }
-                        // バーストは追加発射ごとに弾薬を消費するため、元弾の回収設定を引き継ぐ（無限弓・マルチショット側面弾の回収不可も維持）
-                        AbstractArrow.PickupStatus extraPickup = settings().getInt("enchantments.burst.extra-ammo-per-volley", 1) > 0
+                        // バーストは追加発射分の矢を消費した場合のみ元弾の回収設定を引き継ぐ
+                        AbstractArrow.PickupStatus extraPickup = allowBurstPickup
                                 ? originalPickup
                                 : AbstractArrow.PickupStatus.CREATIVE_ONLY;
                         extra.setPickupStatus(extraPickup);
@@ -893,6 +1055,37 @@ public class EnchantEventListener implements Listener {
         CustomEnchant auto = plugin.getRegistry().getEnchant("auto_shot");
         if (bow.getType() == Material.CROSSBOW && auto != null && auto.isEnabled() && auto.getLevel(bow)>0)
             event.getProjectile().setMetadata("eeb_rapid_shot", new FixedMetadataValue(plugin,true));
+
+        // 5.5b オーバーロード (overload) - クロスボウ専用・長チャージ後の超高速連射
+        OverloadEnchant overload = (OverloadEnchant) plugin.getRegistry().getEnchant("overload");
+        if (bow.getType() == Material.CROSSBOW && overload != null && overload.isEnabled()
+                && overload.getLevel(bow) > 0 && event.getProjectile() instanceof AbstractArrow overloadFirst) {
+            double pveMult = overload.getPveDamageMultiplier();
+            double pvpMult = overload.getPvpDamageMultiplier();
+            long lifetimeTicks = overload.getArrowLifetimeTicks();
+            overloadFirst.setMetadata("eeb_rapid_shot", new FixedMetadataValue(plugin, true));
+            projectileDamage.burst(overloadFirst, pveMult, pvpMult);
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (overloadFirst.isValid()) overloadFirst.remove();
+            }, lifetimeTicks);
+
+            CrossbowAmmoStorage.OverloadPayload payload = crossbowAmmoStorage.readPrepaidOverload(bow);
+            if (payload != null && burstBudget.claimToken(payload.token())) {
+                final EquipmentSlot shotHand = event.getHand();
+                ItemStack liveWeapon = shotHand == EquipmentSlot.OFF_HAND
+                        ? player.getInventory().getItemInOffHand()
+                        : player.getInventory().getItemInMainHand();
+                ItemStack barrageWeapon = (liveWeapon.getType() == Material.CROSSBOW && liveWeapon.hasItemMeta())
+                        ? liveWeapon : bow;
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    ItemStack held = shotHand == EquipmentSlot.OFF_HAND
+                            ? player.getInventory().getItemInOffHand()
+                            : player.getInventory().getItemInMainHand();
+                    crossbowAmmoStorage.clearPrepaidOverload(held, payload.token());
+                });
+                startOverloadBarrage(player, barrageWeapon, shotHand, overload, payload, overloadFirst);
+            }
+        }
 
         // 5.6 スーパーチャージ (supercharge) - 弓専用オーバーチャージ強化
         if (bow.getType() == Material.BOW && event.getProjectile() instanceof AbstractArrow scArrow) {
@@ -1090,9 +1283,12 @@ public class EnchantEventListener implements Listener {
         for (SoulRetention retention : List.copyOf(pendingSoulRetentions))
             if (retention.player().getUniqueId().equals(event.getPlayer().getUniqueId())) finishSoulRetention(retention);
         stopFelling(event.getPlayer());
+        stopVeinMining(event.getPlayer());
+        stopOverload(event.getPlayer(), true, false);
         removePlayerModifiers(event.getPlayer());
         equipmentEffects.clear(event.getPlayer());
         fellingMessages.remove(event.getPlayer().getUniqueId());
+        veinMiningMessages.remove(event.getPlayer().getUniqueId());
         deflectionReady.remove(event.getPlayer().getUniqueId());burstBudget.clear(event.getPlayer());
         lastMineClicks.remove(event.getPlayer().getUniqueId());
         processingPlayers.remove(event.getPlayer().getUniqueId());
@@ -1312,7 +1508,15 @@ public class EnchantEventListener implements Listener {
             removePlayerModifiers(player);
             equipmentEffects.clear(player);
             stopFelling(player);
+            stopVeinMining(player);
+            stopOverload(player, true, false);
         }
+        for (OverloadSession dangling : List.copyOf(overloadSessions.values())) {
+            dangling.stop(false, false);
+        }
+        overloadSessions.clear();
+        veinMiningTasks.clear();
+        veinMiningMessages.clear();
         // Scheduled grants must also settle before Bukkit cancels plugin tasks.
         for (DeathReward reward : List.copyOf(pendingDeathRewards)) finishDeathReward(reward);
         for (SoulRetention retention : List.copyOf(pendingSoulRetentions)) finishSoulRetention(retention);
@@ -1431,7 +1635,8 @@ public class EnchantEventListener implements Listener {
     /** All extra breaks take the same event/drop/XP/durability path as ordinary mining. */
     private boolean breakExtra(Player player, Block block, String enchant) {
         ItemStack tool = player.getInventory().getItemInMainHand();
-        boolean free = enchant.equals("lumberjack") && !settings().getBoolean("enchantments.lumberjack.consume-durability", true);
+        boolean free = (enchant.equals("lumberjack") && !settings().getBoolean("enchantments.lumberjack.consume-durability", true))
+                || (enchant.equals("vein_mining") && !settings().getBoolean("enchantments.vein_mining.consume-durability", true));
         if (tool.getType().isAir() || !block.getWorld().equals(player.getWorld())
                 || !block.getWorld().isChunkLoaded(block.getX() >> 4, block.getZ() >> 4)
                 || !free && protectTool(tool, enchant, 1)) return false;
@@ -1560,6 +1765,107 @@ public class EnchantEventListener implements Listener {
             player.sendActionBar(net.kyori.adventure.text.Component.text("一括伐採: 移動・持ち替えで停止"));
         }
     }
+
+    private void handleVeinMining(Player player, ItemStack pickaxe, Block start, VeinMiningEnchant enchant, Material original) {
+        if (!pickaxe.getType().name().endsWith("_PICKAXE")) return;
+        String mode = settings().getString("enchantments.vein_mining.activation-mode", "ALWAYS");
+        if (mode.equals("SNEAK") && !player.isSneaking() || mode.equals("NOT_SNEAK") && player.isSneaking()) return;
+        int level = enchant.getLevel(pickaxe);
+        if (level <= 0) return;
+        boolean includeAncient = settings().getBoolean("enchantments.vein_mining.include-ancient-debris", true);
+        String oreGroup = VeinMiningEnchant.oreGroup(original, includeAncient);
+        if (oreGroup == null) return;
+
+        stopVeinMining(player);
+        String id = ToolIdentity.identify(pickaxe);
+        int slot = player.getInventory().getHeldItemSlot();
+        int maxExtra = Math.max(0, enchant.getMaxBlocks(level) - 1);
+        if (maxExtra == 0) return;
+        long scanBudget = (long) (settings().getDouble("enchantments.vein_mining.scan-tick-limit-ms", 1.0) * 1_000_000);
+        long breakBudget = (long) (settings().getDouble("enchantments.vein_mining.destroy-tick-limit-ms", 3.0) * 1_000_000);
+        boolean durability = settings().getBoolean("enchantments.vein_mining.consume-durability", true);
+
+        BukkitRunnable task = new BukkitRunnable() {
+            final Queue<Block> scan = new ArrayDeque<>(List.of(start));
+            final Queue<Block> destroy = new ArrayDeque<>();
+            final Set<Block> visited = new HashSet<>(Set.of(start));
+            int queued = 0;
+            boolean first = true;
+
+            @Override
+            public void run() {
+                if (!enchant.isEnabled() || !validTool(player, id, slot, start.getWorld())) {
+                    finish();
+                    return;
+                }
+                long deadline = System.nanoTime() + scanBudget;
+                while (!scan.isEmpty() && queued < maxExtra && System.nanoTime() < deadline) {
+                    Block current = scan.poll();
+                    String currentGroup = VeinMiningEnchant.oreGroup(current.getType(), includeAncient);
+                    boolean sameGroup = oreGroup.equals(currentGroup);
+                    if (!first && !sameGroup) continue;
+                    first = false;
+                    if (sameGroup) {
+                        destroy.add(current);
+                        queued++;
+                    }
+                    for (int dx = -1; dx <= 1; dx++) {
+                        for (int dy = -1; dy <= 1; dy++) {
+                            for (int dz = -1; dz <= 1; dz++) {
+                                if (dx == 0 && dy == 0 && dz == 0) continue;
+                                int x = current.getX() + dx;
+                                int y = current.getY() + dy;
+                                int z = current.getZ() + dz;
+                                if (y < start.getWorld().getMinHeight() || y >= start.getWorld().getMaxHeight()
+                                        || !start.getWorld().isChunkLoaded(x >> 4, z >> 4)) continue;
+                                Block next = start.getWorld().getBlockAt(x, y, z);
+                                if (!visited.add(next)) continue;
+                                if (oreGroup.equals(VeinMiningEnchant.oreGroup(next.getType(), includeAncient))) {
+                                    scan.add(next);
+                                }
+                            }
+                        }
+                    }
+                }
+                if (queued >= maxExtra) scan.clear();
+                if (!scan.isEmpty()) return;
+
+                deadline = System.nanoTime() + breakBudget;
+                while (!destroy.isEmpty() && System.nanoTime() < deadline) {
+                    if (!validTool(player, id, slot, start.getWorld())) {
+                        finish();
+                        return;
+                    }
+                    ItemStack held = player.getInventory().getItemInMainHand();
+                    if (durability && protectTool(held, "vein_mining", 1)) {
+                        long now = System.currentTimeMillis();
+                        if (now - veinMiningMessages.getOrDefault(player.getUniqueId(), 0L) >= 1000L) {
+                            veinMiningMessages.put(player.getUniqueId(), now);
+                            sendActionBarMessage(player, plugin.getConfigManager().getMessage("vein-mining-protection"));
+                        }
+                        finish();
+                        return;
+                    }
+                    Block target = destroy.poll();
+                    if (oreGroup.equals(VeinMiningEnchant.oreGroup(target.getType(), includeAncient))
+                            && target.isPreferredTool(held)
+                            && breakExtra(player, target, "vein_mining")) {
+                        if (particles("vein_mining")) {
+                            spawnParticle(player.getWorld(), Particle.HAPPY_VILLAGER, target.getLocation().add(0.5, 0.5, 0.5), 2);
+                        }
+                    }
+                }
+                if (scan.isEmpty() && destroy.isEmpty()) finish();
+            }
+
+            void finish() {
+                veinMiningTasks.remove(player.getUniqueId(), this);
+                cancel();
+            }
+        };
+        veinMiningTasks.put(player.getUniqueId(), task);
+        task.runTaskTimer(plugin, 1, 1);
+    }
     private static boolean isCrossbowAmmo(Material type) {
         return type == Material.ARROW || type == Material.SPECTRAL_ARROW || type == Material.TIPPED_ARROW || type == Material.FIREWORK_ROCKET;
     }
@@ -1615,8 +1921,10 @@ public class EnchantEventListener implements Listener {
     private void queueReload(Player player, EquipmentSlot hand, EntityShootBowEvent shot) {
         if (!player.isOnline() || shot == null && player.isHandRaised()) return;
         CustomEnchant autoShot = plugin.getRegistry().getEnchant("auto_shot");
+        CustomEnchant overload = plugin.getRegistry().getEnchant("overload");
         ItemStack held = hand == EquipmentSlot.OFF_HAND ? player.getInventory().getItemInOffHand() : player.getInventory().getItemInMainHand();
         if (autoShot == null || !autoShot.isEnabled() || held.getType() != Material.CROSSBOW) return;
+        if (overload != null && overload.isEnabled() && overload.getLevel(held) > 0) return;
         int level = autoShot.getLevel(held);
         if (level <= 0 || !(held.getItemMeta() instanceof CrossbowMeta meta)
                 || shot == null && meta.hasChargedProjectiles()) return;
@@ -1645,19 +1953,268 @@ public class EnchantEventListener implements Listener {
             boolean creative = player.getGameMode() == GameMode.CREATIVE;
             if (ammoSlot < 0 && !creative) return;
             ItemStack ammo = ammoSlot >= 0 ? player.getInventory().getItem(ammoSlot) : new ItemStack(Material.ARROW);
-            ItemStack projectile = ammo.clone(); projectile.setAmount(1);
+            ItemStack projectile = ammo.asOne();
             int count = loadedMeta.getEnchantLevel(Enchantment.MULTISHOT) > 0 ? 3 : 1;
             List<ItemStack> loaded = new ArrayList<>();
             for (int i = 0; i < count; i++) loaded.add(projectile.clone());
-            loadedMeta.setChargedProjectiles(loaded); weapon.setItemMeta(loadedMeta);
+            loadedMeta.setChargedProjectiles(loaded);
             if (!creative) {
                 ammo.setAmount(ammo.getAmount() - 1);
                 player.getInventory().setItem(ammoSlot, ammo.getAmount() == 0 ? null : ammo);
             }
+            BurstEnchant burst = (BurstEnchant) plugin.getRegistry().getEnchant("burst");
+            if (burst != null && burst.isEnabled() && burst.getLevel(weapon) > 0) {
+                int burstLvl = Math.min(3, burst.getLevel(weapon));
+                int extraAmmoPerVolley = Math.max(0, settings().getInt("enchantments.burst.extra-ammo-per-volley", 1));
+                boolean paidWithAmmo = !creative && extraAmmoPerVolley > 0;
+                int prepaidVolleys;
+                if (!paidWithAmmo) {
+                    prepaidVolleys = burstLvl;
+                } else {
+                    int remainingTotal = BurstBudget.countMatchingAmmo(player.getInventory(), projectile);
+                    CrossbowAmmoStorage.BurstPlan plan = CrossbowAmmoStorage.computeBurstTake(
+                            remainingTotal, 0, burstLvl, extraAmmoPerVolley);
+                    int taken = BurstBudget.consumeMatchingAmmo(player.getInventory(), projectile, plan.extraAmmoToConsume());
+                    prepaidVolleys = Math.min(burstLvl, taken / extraAmmoPerVolley);
+                }
+                crossbowAmmoStorage.writePrepaidBurst(loadedMeta, prepaidVolleys, UUID.randomUUID().toString(), paidWithAmmo);
+            }
+            weapon.setItemMeta(loadedMeta);
             if (hand == EquipmentSlot.OFF_HAND) player.getInventory().setItemInOffHand(weapon);
             else player.getInventory().setItemInMainHand(weapon);
             if (sound("auto_shot")) playSound(player, player.getLocation(), Sound.ITEM_CROSSBOW_LOADING_END, .8f, 1.2f);
         }, delay);
+    }
+
+    private ItemStack findVanillaLoadAmmoSample(Player player, boolean consumeItem) {
+        ItemStack offhand = player.getInventory().getItemInOffHand();
+        ItemStack mainhand = player.getInventory().getItemInMainHand();
+        int heldSlot = player.getInventory().getHeldItemSlot();
+        ItemStack[] storage = player.getInventory().getStorageContents();
+        Material[] types = new Material[storage.length];
+        int[] amounts = new int[storage.length];
+        for (int i = 0; i < storage.length; i++) {
+            ItemStack item = storage[i];
+            if (item != null) {
+                types[i] = item.getType();
+                amounts[i] = item.getAmount();
+            }
+        }
+        int slot = CrossbowAmmoStorage.selectVanillaLoadAmmoSlot(
+                offhand.getType(), offhand.getAmount(),
+                mainhand.getType(), mainhand.getAmount(), heldSlot,
+                types, amounts);
+        if (slot < 0) {
+            return (!consumeItem || player.getGameMode() == GameMode.CREATIVE) ? new ItemStack(Material.ARROW) : null;
+        }
+        ItemStack found = player.getInventory().getItem(slot);
+        return found == null ? null : found.asOne();
+    }
+
+    private void startOverloadBarrage(Player player, ItemStack weapon, EquipmentSlot hand, OverloadEnchant enchant,
+                                      CrossbowAmmoStorage.OverloadPayload payload, AbstractArrow firstArrow) {
+        stopOverload(player, true, false);
+        OverloadSession session = new OverloadSession(player, weapon, hand, enchant, payload, firstArrow);
+        overloadSessions.put(player.getUniqueId(), session);
+        session.runTaskTimer(plugin, enchant.getIntervalTicks(), enchant.getIntervalTicks());
+    }
+
+    private final class OverloadSession extends BukkitRunnable {
+        private final Player player;
+        private final String weaponId;
+        private final EquipmentSlot hand;
+        private final int slot;
+        private final UUID worldId;
+        private final OverloadEnchant enchant;
+        private final CrossbowAmmoStorage.OverloadPayload payload;
+        private final double damage;
+        private final boolean critical;
+        private final int fireTicks;
+        private final int pierceLevel;
+        private final PotionType basePotion;
+        private final List<PotionEffect> customEffects;
+        private final int glowingTicks;
+        private final boolean spectral;
+        private final int shotsPerTick;
+        private final float spread;
+        private final float speed;
+        private final double pveMult;
+        private final double pvpMult;
+        private final int durabilityEveryN;
+        private final long lifetimeTicks;
+        private final boolean toolProtection;
+        private int remaining;
+        private int firedCount;
+        private boolean settled;
+
+        private OverloadSession(Player player, ItemStack weapon, EquipmentSlot hand, OverloadEnchant enchant,
+                                CrossbowAmmoStorage.OverloadPayload payload, AbstractArrow firstArrow) {
+            this.player = player;
+            this.weaponId = ToolIdentity.identify(weapon);
+            this.hand = hand;
+            this.slot = player.getInventory().getHeldItemSlot();
+            this.worldId = player.getWorld().getUID();
+            this.enchant = enchant;
+            this.payload = payload;
+            this.damage = firstArrow.getDamage();
+            this.critical = firstArrow.isCritical();
+            this.fireTicks = firstArrow.getFireTicks();
+            this.pierceLevel = Math.max(firstArrow.getPierceLevel(), weapon.getEnchantmentLevel(Enchantment.PIERCING));
+            this.basePotion = firstArrow instanceof Arrow arrow ? arrow.getBasePotionType() : null;
+            this.customEffects = firstArrow instanceof Arrow arrow ? List.copyOf(arrow.getCustomEffects()) : List.of();
+            this.glowingTicks = firstArrow instanceof SpectralArrow sp ? sp.getGlowingTicks() : 0;
+            this.spectral = firstArrow instanceof SpectralArrow;
+            this.shotsPerTick = enchant.getShotsPerTick();
+            this.spread = (float) enchant.getSpread();
+            this.speed = (float) enchant.getArrowSpeed();
+            this.pveMult = enchant.getPveDamageMultiplier();
+            this.pvpMult = enchant.getPvpDamageMultiplier();
+            this.durabilityEveryN = enchant.getDurabilityEveryNArrows();
+            this.lifetimeTicks = enchant.getArrowLifetimeTicks();
+            this.toolProtection = settings().getBoolean("enchantments.overload.tool-protection", true);
+            this.remaining = payload.extraArrows();
+        }
+
+        @Override
+        public void run() {
+            if (settled) return;
+            if (!enchant.isEnabled() || !player.isOnline() || player.isDead()
+                    || !player.getWorld().getUID().equals(worldId)) {
+                stop(true, player.isOnline() && !player.isDead());
+                return;
+            }
+            if (hand == EquipmentSlot.HAND && player.getInventory().getHeldItemSlot() != slot) {
+                stop(true, true);
+                return;
+            }
+            ItemStack current = hand == EquipmentSlot.OFF_HAND
+                    ? player.getInventory().getItemInOffHand()
+                    : player.getInventory().getItemInMainHand();
+            if (!ToolIdentity.matches(current, weaponId) || current.getType() != Material.CROSSBOW
+                    || enchant.getLevel(current) <= 0) {
+                stop(true, true);
+                return;
+            }
+
+            boolean creative = player.getGameMode() == GameMode.CREATIVE;
+            Location spawnBase = player.getEyeLocation().clone().subtract(0, 0.1, 0);
+            Vector direction = spawnBase.getDirection().clone();
+            if (direction.lengthSquared() < 1e-9) {
+                direction = new Vector(0, 0, 1);
+            }
+            World world = spawnBase.getWorld();
+            boolean firedAny = false;
+
+            for (int i = 0; i < shotsPerTick && remaining > 0; i++) {
+                boolean needsDurabilityNow = !creative && ((firedCount + 1) % durabilityEveryN) == 0;
+                if (needsDurabilityNow && toolProtection && protectTool(current, "overload", 1)) {
+                    sendActionBarMessage(player, plugin.getConfigManager().getMessage("grappler-protection"));
+                    stop(true, false);
+                    return;
+                }
+                AbstractArrow extra = spectral
+                        ? world.spawnArrow(spawnBase, direction, speed, spread, SpectralArrow.class)
+                        : world.spawnArrow(spawnBase, direction, speed, spread, Arrow.class);
+                extra = rapidArrows.wrap(extra);
+                extra.setShooter(player);
+                extra.setDamage(damage);
+                extra.setCritical(critical);
+                extra.setFireTicks(fireTicks);
+                extra.setPierceLevel(pierceLevel);
+                extra.setWeapon(current.clone());
+                extra.setItemStack(payload.ammoSample().clone());
+                if (extra instanceof Arrow arrow) {
+                    if (basePotion != null) arrow.setBasePotionType(basePotion);
+                    for (PotionEffect effect : customEffects) arrow.addCustomEffect(effect, true);
+                }
+                if (extra instanceof SpectralArrow sp) {
+                    sp.setGlowingTicks(glowingTicks);
+                }
+                extra.setPickupStatus(AbstractArrow.PickupStatus.CREATIVE_ONLY);
+                extra.setMetadata("eeb_rapid_shot", new FixedMetadataValue(plugin, true));
+                projectileDamage.burst(extra, pveMult, pvpMult);
+                final AbstractArrow spawned = extra;
+                Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                    if (spawned.isValid()) spawned.remove();
+                }, lifetimeTicks);
+
+                firedAny = true;
+                firedCount++;
+                remaining--;
+                if (needsDurabilityNow) {
+                    damageTool(player, hand, 1);
+                    current = hand == EquipmentSlot.OFF_HAND
+                            ? player.getInventory().getItemInOffHand()
+                            : player.getInventory().getItemInMainHand();
+                    if (!ToolIdentity.matches(current, weaponId)) {
+                        stop(true, false);
+                        return;
+                    }
+                }
+            }
+
+            if (firedAny) {
+                if (sound("overload")) {
+                    playSound(player, spawnBase, Sound.ITEM_CROSSBOW_SHOOT, 0.75f,
+                            0.95f + (float) (ThreadLocalRandom.current().nextDouble() * 0.25));
+                }
+                if (particles("overload")) {
+                    Location muzzle = spawnBase.clone().add(direction.clone().multiply(0.9));
+                    spawnParticle(world, Particle.CRIT, muzzle, 3, 0.1, 0.1, 0.1, 0.05);
+                }
+            }
+            if (remaining <= 0) {
+                stop(false, false);
+            }
+        }
+
+        void stop(boolean refund, boolean notify) {
+            if (settled) return;
+            settled = true;
+            overloadSessions.remove(player.getUniqueId(), this);
+            try {
+                cancel();
+            } catch (IllegalStateException ignored) {}
+            burstBudget.releaseToken(payload.token());
+            if (refund && remaining > 0) {
+                refundOverloadArrows(player, payload.ammoSample(), remaining, payload.paidWithAmmo(), notify);
+            }
+            remaining = 0;
+        }
+    }
+
+    private void refundOverloadArrows(Player player, ItemStack sample, int amount, boolean paidWithAmmo, boolean notify) {
+        if (amount <= 0 || !paidWithAmmo || player.getGameMode() == GameMode.CREATIVE) return;
+        int maxStack = Math.max(1, sample.getMaxStackSize());
+        List<ItemStack> stacks = new ArrayList<>();
+        int left = amount;
+        while (left > 0) {
+            int chunk = Math.min(maxStack, left);
+            ItemStack item = sample.clone();
+            item.setAmount(chunk);
+            stacks.add(item);
+            left -= chunk;
+        }
+        if (player.isDead()) {
+            for (ItemStack drop : stacks) {
+                player.getWorld().dropItemNaturally(player.getLocation(), drop);
+            }
+            return;
+        }
+        Map<Integer, ItemStack> overflow = player.getInventory().addItem(stacks.toArray(ItemStack[]::new));
+        for (ItemStack drop : overflow.values()) {
+            player.getWorld().dropItemNaturally(player.getLocation(), drop);
+        }
+        if (notify && player.isOnline()) {
+            String msg = plugin.getConfigManager().getMessage("overload-refunded")
+                    .replace("{count}", Integer.toString(amount));
+            sendActionBarMessage(player, msg);
+        }
+    }
+
+    private static void sendActionBarMessage(Player player, String rawLegacyMessage) {
+        if (player == null || rawLegacyMessage == null) return;
+        player.sendActionBar(LegacyComponentSerializer.legacyAmpersand().deserialize(rawLegacyMessage));
     }
     private void playSound(Player player, Location location, Sound sound, float volume, float pitch) {
         if (plugin.getConfigManager().getConfig().getBoolean("effects.sounds", true)) player.playSound(location, sound, volume, pitch);

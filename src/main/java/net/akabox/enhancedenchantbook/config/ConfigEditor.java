@@ -369,6 +369,7 @@ public final class ConfigEditor {
             return false;
         }
         return fullKey.startsWith("config.datapack.")
+                || "enchantments.overload.extra-charge-seconds".equals(fullKey)
                 || (fullKey.startsWith("enchantments.")
                 && (fullKey.endsWith(".enabled") || fullKey.endsWith(".max-level") || fullKey.endsWith(".tier")));
     }

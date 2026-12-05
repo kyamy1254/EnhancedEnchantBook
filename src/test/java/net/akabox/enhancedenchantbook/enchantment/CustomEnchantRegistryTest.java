@@ -22,6 +22,7 @@ public class CustomEnchantRegistryTest {
         return List.of(
                 // 採掘・採取
                 new WideMiningEnchant(null),
+                new VeinMiningEnchant(null),
                 new SmeltingTouchEnchant(null),
                 new TelepathyEnchant(null),
                 new ExperienceBoostEnchant(null),
@@ -60,15 +61,16 @@ public class CustomEnchantRegistryTest {
                 new SuperchargeEnchant(null),
                 new RecoilEnchant(null),
                 new LevitationArrowEnchant(null),
-                new GrapplerEnchant(null)
+                new GrapplerEnchant(null),
+                new OverloadEnchant(null)
         );
     }
 
     @Test
-    @DisplayName("エンチャント総数: 全26種類のカスタムエンチャントが存在すること")
+    @DisplayName("エンチャント総数: 全37種類のカスタムエンチャントが存在すること")
     public void testEnchantmentCount() {
         List<CustomEnchant> all = createAllEnchantments();
-        assertEquals(35, all.size(), "カスタムエンチャントの総数は全35種類であること");
+        assertEquals(37, all.size(), "カスタムエンチャントの総数は全37種類であること");
     }
 
     @Test

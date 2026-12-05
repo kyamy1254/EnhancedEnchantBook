@@ -19,6 +19,22 @@ enchantments:
     durability-cost: 12
     tool-protection: true
 
+  vein_mining:
+    enabled: true
+    name: "鉱脈採掘"
+    max-level: 3
+    tier: RARE
+    activation-mode: ALWAYS # ALWAYS, SNEAK, NOT_SNEAK
+    max-blocks-lv1: 16
+    max-blocks-lv2: 32
+    max-blocks-lv3: 64
+    include-ancient-debris: true
+    consume-durability: true
+    tool-protection: true
+    particle-effect: true
+    scan-tick-limit-ms: 1
+    destroy-tick-limit-ms: 3
+
   smelting_touch:
     enabled: true
     name: "自動精錬"
@@ -412,3 +428,22 @@ enchantments:
     max-level: 5
     tier: EPIC
     health-per-level: 4.0
+
+  overload:
+    enabled: true
+    name: "オーバーロード"
+    max-level: 1
+    tier: MYTHIC
+    extra-charge-seconds: 3.75 # 通常1.25秒に加算（合計5.0秒、要再起動）
+    max-arrows: 64
+    shots-per-tick: 2
+    interval-ticks: 1
+    spread: 6.5
+    arrow-speed: 3.15
+    pve-damage-multiplier: 0.30
+    pvp-damage-multiplier: 0.20
+    durability-every-n-arrows: 4
+    arrow-lifetime-ticks: 80
+    tool-protection: true
+    sound: true
+    particle-effect: true

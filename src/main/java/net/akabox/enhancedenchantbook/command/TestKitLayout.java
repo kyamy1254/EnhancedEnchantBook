@@ -53,6 +53,7 @@ public final class TestKitLayout {
         result.add(new Weapon(Material.CROSSBOW,"浮遊弾 + 自動装填",Map.of("auto_shot",3,"levitation_arrow",2),Map.of()));
         result.add(new Weapon(Material.CROSSBOW,"グラップラー Lv3",Map.of("grappler",3),Map.of()));
         result.add(new Weapon(Material.CROSSBOW,"グラップラー + 自動装填",Map.of("grappler",3,"auto_shot",3),Map.of()));
+        result.add(new Weapon(Material.CROSSBOW,"オーバーロード",Map.of("overload",1),Map.of("piercing",4)));
         return List.copyOf(result);
     }
 }

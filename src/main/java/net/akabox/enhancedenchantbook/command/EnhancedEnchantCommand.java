@@ -553,6 +553,13 @@ public class EnhancedEnchantCommand implements CommandExecutor, TabCompleter, io
             applyEnchantSafely(pick, "experience_boost", 3);
             items.add(pick);
 
+            ItemStack veinPick = new ItemStack(Material.NETHERITE_PICKAXE);
+            applyEnchantSafely(veinPick, "vein_mining", 3);
+            applyEnchantSafely(veinPick, "smelting_touch", 1);
+            applyEnchantSafely(veinPick, "telepathy", 1);
+            applyEnchantSafely(veinPick, "experience_boost", 3);
+            items.add(veinPick);
+
             ItemStack shovel = new ItemStack(Material.DIAMOND_SHOVEL);
             applyEnchantSafely(shovel, "wide_mining", 1);
             applyEnchantSafely(shovel, "telepathy", 1);

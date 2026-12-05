@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class RegistryNamespaceTest {
     @Test void allTwentyFourEnchantmentsResolveThroughTheirCurrentKeys() {
         var registry=new EnchantmentRegistry(null);registry.registerAll();
-        assertEquals(35,registry.getAllEnchants().size());
+        assertEquals(37,registry.getAllEnchants().size());
         for(var enchant:registry.getAllEnchants()) {
             assertEquals(CustomEnchant.NAMESPACE,enchant.getKey().getNamespace());
             assertSame(enchant,registry.getEnchant(enchant.getId()));
