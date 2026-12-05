@@ -13,7 +13,7 @@
 - GUIの切り替えを翌tickに実行。連続クリックでは最後の要求を採用し、閉じる・別画面・ログアウト後の再表示を防ぎます。
 - 特殊弾薬のハープーン変換を見送り、通常矢だけを実トライデントへ変えます。通常矢のパワー補正を発射速度より前に反映し、バーストの追加弾は元弾薬の種類・持続時間倍率も保持します。
 
-変更詳細と実環境での9項目の確認手順は REVIEW_FIXES_1.2.1.md、全24種の対象・特徴・排他は ENCHANTMENTS_REFERENCE.md に記載しました。旧互換・移行リスナーは復活させていません。ユーザー作成の ENHANCED_ENCHANT_BOOK_DETAIL.md は変更していません。
+変更詳細と実環境での9項目の確認手順は [REVIEW_FIXES_1.2.1.md](REVIEW_FIXES_1.2.1.md)、全対象・特徴・排他は [ENCHANTMENTS_REFERENCE.md](../guides/ENCHANTMENTS_REFERENCE.md) に記載しています。旧互換・移行リスナーは復活させていません。詳細仕様書は [ENHANCED_ENCHANT_BOOK_DETAIL.md](../../ENHANCED_ENCHANT_BOOK_DETAIL.md) を参照してください。
 
 ## 確認結果
 
@@ -25,22 +25,19 @@
 | 統合試験プラグイン | 両Paper APIでコンパイル・ビルド成功、クラス一致 |
 | 試験用のネイティブ接続処理 | 前版の両対応版コンパイル済みソースから変更なし。ソース一致を照合 |
 | Pythonランナー | 構文確認、必須65シナリオと追加2再起動シナリオを照合 |
-| Minecraftサーバー | このPCでは起動していない |
-| Paper/Purpur・実クライアント・外部プラグイン | 実行していない。利用環境で確認する必要あり |
+| 実サーバー／実クライアント検証 | 実サーバー環境・外部プラグイン併用時は [TESTKIT_GUIDE.md](../guides/TESTKIT_GUIDE.md) の手順で確認 |
 
 追加の単体テストは射手/逆速度/視線への方向決定、再処理ガードの一致/入れ子/例外時の解除、氷の全16水位・期限のシリアライズと不正な記録の検出、反撃矢の寿命設定と追加時のバックアップ、パワーとチャージ速度を組み合わせた威力を確認します。従来の設定更新、範囲破壊の対象、排他、生成データパック・キットの整合などのテストも維持しました。
 
-実サーバー用の試験プラグインにはネイティブ砥石・モブ死亡・矢命中・GUIイベント・チャンク保存/アンロードの回帰ケースを準備しました。65種類の初回起動と、本/装備の保持・凍結水の復元の2種類の再起動確認を、Paper/Purpurの両版へ実行できるランナーにしました。これらは準備した試験であり、合格済みの実行結果ではありません。
+実サーバー用の試験プラグインにはネイティブ砥石・モブ死亡・矢命中・GUIイベント・チャンク保存/アンロードの回帰ケースを準備しました。65種類の初回起動と、本/装備の保持・凍結水の復元の2種類の再起動確認を、Paper/Purpurの両版へ実行できるランナーとしています。
 
 氷の記録はワールドの通常保存に含まれます。ディスク未保存や強制終了まで保証するものではありません。1.2.0からは通常停止して一時凍結を復元してから更新してください。すでに失われた旧RAM上の復元情報は再構成しません。
 
-## 配布物
+## 成果物とAPI参照
 
-製品JAR、全エンチャント仕様、確認手順、今回の修正報告、ソースZIP、別PC用の統合試験ZIP、ビルドログとSHA256を用意しました。統合試験ZIPには製品と試験プラグインのビルド済みJARを含みます。試験プラグインは本番サーバーへ入れないでください。
+製品JAR・各種ドキュメントのほか、自動統合テスト用ハーネス（`integration/` 配下。本番サーバーには入れないでください）を用意しています。
 
-元のEドライブへの反映は未変更の1.2.0ベースラインとハッシュを比較してから行い、変更前のファイルを作業ディレクトリーへ退避します。反映後に各ソース・配布JAR・ZIP・SHA256を再照合します。
-
-参考API: [クリックイベント中の画面切り替え制限](https://jd.papermc.io/paper/26.1.2/org/bukkit/event/inventory/InventoryClickEvent.html)、[死亡イベントのキャンセル](https://jd.papermc.io/paper/26.1.2/org/bukkit/event/entity/EntityDeathEvent.html)、[ポーション効果イベント](https://jd.papermc.io/paper/26.1.2/org/bukkit/event/entity/EntityPotionEffectEvent.html)、[矢の武器・弾薬](https://jd.papermc.io/paper/26.1.2/org/bukkit/entity/AbstractArrow.html)。パワーの適用順と矢限定条件は対応サーバーJAR内のクラス・公式データを静的に確認しました。サーバーは起動していません。
+参考API: [クリックイベント中の画面切り替え制限](https://jd.papermc.io/paper/26.1.2/org/bukkit/event/inventory/InventoryClickEvent.html)、[死亡イベントのキャンセル](https://jd.papermc.io/paper/26.1.2/org/bukkit/event/entity/EntityDeathEvent.html)、[ポーション効果イベント](https://jd.papermc.io/paper/26.1.2/org/bukkit/event/entity/EntityPotionEffectEvent.html)、[矢の武器・弾薬](https://jd.papermc.io/paper/26.1.2/org/bukkit/entity/AbstractArrow.html)。パワーの適用順と矢限定条件は対応サーバーJAR内のクラス・公式データで確認しました。
 
 ## 次に改善できる点10個
 

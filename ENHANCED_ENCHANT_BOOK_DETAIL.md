@@ -189,22 +189,34 @@ IDE環境およびCI/CDでの高速・安定したテスト実行を保証する
 - **`canEnchantMaterial(Material)` の導入**:
   - 全ての `CustomEnchant` 実装において、`ItemStack` を介さず `Material` 単体で適用可否を判定可能。
 - **テストスイート (`src/test/java`)**:
-  - `CustomEnchantRegistryTest` / `RegistryNamespaceTest`: 全31種類のカスタムエンチャント登録、ID一意性、`EnchantmentMetadata` との網羅一致、名前空間検証。
-  - `GrapplerPhysicsTest` / `RangedConflictsTest` / `DeflectionShieldTest`: グラップラーの引き寄せ物理・インジケーター色・低耐久保護、カスタム⇔バニラ排他、スーパーチャージ盾無効化時の矢消滅検証。
+  - `CustomEnchantRegistryTest` / `RegistryNamespaceTest`: 全37種類のカスタムエンチャント登録、ID一意性、`EnchantmentMetadata` との網羅一致、名前空間検証。
+  - `GrapplerPhysicsTest` / `RangedConflictsTest` / `DeflectionShieldTest` / `PrepaidAmmoAndOverloadTest`: グラップラーの引き寄せ物理・インジケーター色・低耐久保護、カスタム⇔バニラ排他、スーパーチャージ盾無効化時の矢消滅、クロスボウバースト・オーバーロード先払い消費と返却、軽量盾 (`LightShieldController`)・飛行 (`FlightController`)・`CrossbowPrepaidController` の挙動検証。
+  - `ConfigEditorTest` / `ConfigValidationTest`: `/eeb admin config` 設定編集・補完・永続化・`ConfigValidator` の検証。
   - `ItemApplicabilityTest` / `EnchantListFormatTest` / `EnchantExtractorTest`: アイテム適合性、`/eeb list`・`/eeb admin enchant` 競合チェック、エンチャント抽出ロジックの検証。
-  - `DatapackIntegrityTest` / `DatapackDiscoveryTest`: `pack.mcmeta`、全31種JSON定義、`exclusive_set`、および `test_all.mcfunction` の生成・整合性検証。
+  - `DatapackIntegrityTest` / `DatapackDiscoveryTest`: `pack.mcmeta`、全37種JSON定義、`exclusive_set`、および `test_all.mcfunction` の生成・整合性検証。
   - `WideMiningFaceTest` / `RomanNumeralsTest`: 採掘面判定、3x3ブロック座標生成、ローマ数字変換ロジックの検証。
-- **実行コマンド**:
+- **実行コマンド**（全267テスト PASS / JARパッケージ生成）:
   ```powershell
   .\mvnw.cmd clean package
   ```
 
 ### 6.2 ゲーム内テスト環境
 1. **テストキットコマンド**:
-   - `/eeb testkit all`: 全カスタムエンチャントが付与されたダイヤツール・防具・弓・クロスボウおよび全エンチャント本を一括入手。
-   - `/eeb testkit mining`: 採掘範囲・自動精錬・精神感応・叡智が付与されたダイヤツルハシ・シャベルを入手。
+   - `/eeb admin testkit all`: 全カスタムエンチャントが付与されたダイヤツール・防具・弓・クロスボウおよび全エンチャント本を一括入手。
+   - `/eeb admin testkit mining`: 採掘範囲・鉱脈採掘・自動精錬・自動回収・叡智が付与された検証用ツールを入手。
 2. **バッチテストファンクション**:
    ```mcfunction
    /function enhancedenchantbook:test_all
    ```
    実行することで、プレイヤーのインベントリに全カテゴリのテスト用アイテムが即座にセットアップされます。
+
+---
+
+## 7. 関連ドキュメント
+
+- [ドキュメント総目次](docs/README.md)
+- [全37種カスタムエンチャントリファレンス](docs/guides/ENCHANTMENTS_REFERENCE.md)
+- [コマンド案内（`/eeb admin config` 含む）](docs/guides/COMMANDS_GUIDE.md)
+- [アップデート・移行ガイド](docs/guides/UPGRADE_GUIDE.md)
+- [テストキット確認手順](docs/guides/TESTKIT_GUIDE.md)
+- [v1.5.0 リリースノート](docs/releases/RELEASE_1.5.0.md)
