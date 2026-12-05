@@ -89,15 +89,70 @@ class GrapplerPhysicsTest {
     }
 
     @Test
-    @DisplayName("真下方向への引き寄せでは水平ジャンプ高さが抑えられること")
-    void downwardShotReducesJumpHeight() {
+    @DisplayName("斜め下(-45度)および真下への引き寄せでは上向きにならず地面方向へ引き寄せられること")
+    void downwardShotPullsDownwardTowardGround() {
         Vector playerPos = new Vector(0, 100, 0);
-        Vector anchorPos = new Vector(2, 80, 0);
-        Vector impulse = GrapplerEnchant.calculateImpulse(playerPos, anchorPos, new Vector(), false, 30.0, 3.0, 0.2, 5.0);
+        // -45度方向 (水平10m, 下10m)
+        Vector anchor45 = new Vector(10, 90, 0);
+        Vector impulse45Air = GrapplerEnchant.calculateImpulse(playerPos, anchor45, new Vector(), false, 30.0, 3.0, 0.2, 5.0);
+        Vector impulse45Ground = GrapplerEnchant.calculateImpulse(playerPos, anchor45, new Vector(), true, 30.0, 3.0, 0.2, 5.0);
+        assertNotNull(impulse45Air);
+        assertNotNull(impulse45Ground);
+        assertTrue(impulse45Air.getY() < 0.0, "-45度空中引き寄せでYが負になること: " + impulse45Air.getY());
+        assertTrue(impulse45Ground.getY() < 0.0, "-45度地上引き寄せでも上向きリフトがかからないこと: " + impulse45Ground.getY());
+        assertTrue(impulse45Air.getX() > 0.0, "-45度で水平方向(+X)へも進むこと");
+
+        // 真下近く
+        Vector anchorDown = new Vector(2, 80, 0);
+        Vector impulseDown = GrapplerEnchant.calculateImpulse(playerPos, anchorDown, new Vector(), false, 30.0, 3.0, 0.2, 5.0);
+        assertNotNull(impulseDown);
+        assertTrue(impulseDown.getY() < 0.0, "真下撃ちでYが負になること: " + impulseDown.getY());
+    }
+
+    @Test
+    @DisplayName("エリトラ滑空中の引き寄せでは合成速度がglidingMaxSpeed以下に制限されること")
+    void glidingPullIsCappedAtGlidingMaxSpeed() {
+        Vector playerPos = new Vector(0, 100, 0);
+        Vector anchorPos = new Vector(60, 105, 0);
+        double glidingCap = 1.8;
+        Vector impulse = GrapplerEnchant.calculateImpulse(
+                playerPos, anchorPos, new Vector(2.0, 0.0, 0.0), false, true, 90.0, 3.0, 0.2, 5.0, glidingCap);
 
         assertNotNull(impulse);
-        // horizontalRatio = 1 - |dir.Y| ≈ 0.005, flatJumpHeight * 0.2 -> 非常に小さい正のY
-        assertTrue(impulse.getY() >= 0.0 && impulse.getY() < 0.2, "真下撃ち時のY飛び上がり抑制: " + impulse.getY());
+        assertTrue(impulse.length() <= glidingCap + 1e-6,
+                "エリトラ滑空時の合成速度が上限以下であること: " + impulse.length());
+    }
+
+    @Test
+    @DisplayName("落下保護が着地後・安全媒体進入・期限切れで自動解除されること")
+    void fallProtectionAutoClearsAfterLandingOrSafeMedium() {
+        long t0 = 10_000L;
+        // 空中発射: 着地するまでは保護維持、着地後2サイクルで解除
+        var airProt = new GrapplerController.FallProtection(t0 + 15_000L, t0, true);
+        assertFalse(airProt.shouldClear(false, false, t0 + 100L));
+        assertFalse(airProt.shouldClear(true, false, t0 + 200L)); // 着地1回目
+        assertTrue(airProt.shouldClear(true, false, t0 + 300L));  // 着地2回目で解除
+
+        // 地上発射: 浮き上がらないまま猶予350ms経過で解除
+        var groundProt = new GrapplerController.FallProtection(t0 + 15_000L, t0, false);
+        assertFalse(groundProt.shouldClear(true, false, t0 + 100L));
+        assertTrue(groundProt.shouldClear(true, false, t0 + 400L));
+
+        // 水中・登攀・飛行へ入ったら即時解除
+        var waterProt = new GrapplerController.FallProtection(t0 + 15_000L, t0, true);
+        assertTrue(waterProt.shouldClear(false, true, t0 + 50L));
+
+        // 期限超過で解除
+        var expiredProt = new GrapplerController.FallProtection(t0 + 1_000L, t0, true);
+        assertTrue(expiredProt.shouldClear(false, false, t0 + 1_500L));
+    }
+
+    @Test
+    @DisplayName("耐久不足警告のアクションバー文言が明るい赤文字の「耐久値が足りません！」であること")
+    void durabilityWarningComponentUsesBrightRedActionBarText() {
+        var ja = GrapplerController.durabilityWarningComponent("ja");
+        assertEquals(NamedTextColor.RED, ja.color());
+        assertEquals("耐久値が足りません！", net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(ja));
     }
 
     @Test

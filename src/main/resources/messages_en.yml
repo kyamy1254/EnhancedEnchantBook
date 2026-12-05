@@ -15,7 +15,7 @@ extract-not-enough-exp: "&cNot enough experience levels to extract! (Required: &
 extract-no-empty-book: "&cYou must hold an empty Book in your off-hand."
 extract-not-enough-books: "&cYou need &e{count}&c empty book(s) in your off-hand to extract all enchantments!"
 lumberjack-protection: "&c[Lumberjack] Vein felling stopped to protect your axe from breaking."
-grappler-protection: "&c[Grappler] Shot cancelled to protect your crossbow from breaking."
+grappler-protection: "&cNot enough durability!"
 too-expensive-bypassed: "&aToo Expensive limit bypassed! (Cost: &e{cost} Lv&a)"
 gui-title: "&1&lEnchantment Catalog"
 gui-next-page: "&aNext Page &7(&e{page}&7/&e{max}&7)"

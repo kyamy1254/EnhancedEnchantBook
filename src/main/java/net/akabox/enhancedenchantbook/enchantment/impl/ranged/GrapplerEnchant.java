@@ -83,6 +83,11 @@ public class GrapplerEnchant extends CustomEnchant {
         return getDouble("pull-max-distance-speed", 5.0);
     }
 
+    /** エリトラ滑空中の引き寄せ合成速度上限を返す。 */
+    public double getGlidingMaxSpeed() {
+        return getDouble("gliding-max-speed", 1.8);
+    }
+
     /**
      * プレイヤー位置・着弾アンカー位置・現在速度から引き寄せベクトルを算出する。
      * 射程外（2.0未満またはeffectiveRange超過）や非有限値の場合は null を返す。
@@ -90,6 +95,19 @@ public class GrapplerEnchant extends CustomEnchant {
     public static Vector calculateImpulse(Vector playerPos, Vector anchorPos, Vector currentVel,
                                           boolean onGround, double effectiveRange,
                                           double baseSpeed, double distanceFactor, double maxDistanceSpeed) {
+        return calculateImpulse(playerPos, anchorPos, currentVel, onGround, false, effectiveRange,
+                baseSpeed, distanceFactor, maxDistanceSpeed, 1.8);
+    }
+
+    /**
+     * プレイヤー位置・着弾アンカー位置・現在速度・エリトラ滑空状態から引き寄せベクトルを算出する。
+     * -30度以下（-45度を含む）の下向き射撃では上向きリフトを抑止し地面方向へ直接引き寄せる。
+     * エリトラ滑空時は {@code glidingMaxSpeed} 以下へ3D合成速度を制限する。
+     */
+    public static Vector calculateImpulse(Vector playerPos, Vector anchorPos, Vector currentVel,
+                                          boolean onGround, boolean gliding, double effectiveRange,
+                                          double baseSpeed, double distanceFactor,
+                                          double maxDistanceSpeed, double glidingMaxSpeed) {
         if (playerPos == null || anchorPos == null) {
             return null;
         }
@@ -102,37 +120,41 @@ public class GrapplerEnchant extends CustomEnchant {
         Vector dir = direction.normalize();
         double speed = Math.min(baseSpeed + distance * distanceFactor, maxDistanceSpeed * 1.5);
         Vector applied = dir.clone().multiply(speed);
-
         double yDiff = anchorPos.getY() - playerPos.getY();
-        double horizontalRatio = (dir.getY() >= -0.5 && dir.getY() <= 0.5) ? 1.0 : (1.0 - Math.abs(dir.getY()));
-        double flatJumpHeight = 4.0 * horizontalRatio;
-        if (dir.getY() < -0.5) {
-            flatJumpHeight *= 0.2;
-        }
 
-        double targetHeight = (yDiff > 0)
-                ? Math.max(flatJumpHeight, yDiff + 1.2 + 2.0 * Math.max(0.0, dir.getY()))
-                : flatJumpHeight;
-        if (targetHeight > 0.0) {
-            applied.setY(Math.sqrt(targetHeight) * 0.52);
-        }
-
-        if (onGround) {
-            // 地上発射時の摩擦に負けないよう最低垂直速度と水平ブーストを確保する
-            if (Math.abs(dir.getY()) <= 0.35) {
-                applied.setY(Math.max(applied.getY(), 1.05));
-            } else {
-                applied.setY(Math.max(applied.getY(), 0.42));
+        if (dir.getY() <= -0.5) {
+            // 下向き射撃(-30度以下/-45度等): 上向きジャンプ補正・地上リフトを適用せず地面・アンカーへ直接引き寄せる
+            double maxDownSpeed = Math.min(maxDistanceSpeed, Math.max(1.5, distance * 0.35));
+            if (applied.getY() < -maxDownSpeed) {
+                applied.setY(-maxDownSpeed);
             }
-            Vector groundBoost = dir.clone().multiply(1.2);
-            applied.setX(groundBoost.getX());
-            applied.setZ(groundBoost.getZ());
-        }
+        } else {
+            double horizontalRatio = (dir.getY() <= 0.5) ? 1.0 : (1.0 - Math.abs(dir.getY()));
+            double flatJumpHeight = 4.0 * horizontalRatio;
+            double targetHeight = (yDiff > 0)
+                    ? Math.max(flatJumpHeight, yDiff + 1.2 + 2.0 * Math.max(0.0, dir.getY()))
+                    : flatJumpHeight;
+            if (targetHeight > 0.0) {
+                applied.setY(Math.sqrt(targetHeight) * 0.52);
+            }
 
-        if (yDiff > 0) {
-            // 高所への引き寄せ時は壁に引っかかりにくい山なり軌道を作る
-            applied.setX(applied.getX() * 0.85);
-            applied.setZ(applied.getZ() * 0.85);
+            if (onGround) {
+                // 地上発射時の摩擦に負けないよう最低垂直速度と水平ブーストを確保する
+                if (Math.abs(dir.getY()) <= 0.35) {
+                    applied.setY(Math.max(applied.getY(), 1.05));
+                } else {
+                    applied.setY(Math.max(applied.getY(), 0.42));
+                }
+                Vector groundBoost = dir.clone().multiply(1.2);
+                applied.setX(groundBoost.getX());
+                applied.setZ(groundBoost.getZ());
+            }
+
+            if (yDiff > 0) {
+                // 高所への引き寄せ時は壁に引っかかりにくい山なり軌道を作る
+                applied.setX(applied.getX() * 0.85);
+                applied.setZ(applied.getZ() * 0.85);
+            }
         }
 
         if (!onGround && currentVel != null) {
@@ -148,6 +170,14 @@ public class GrapplerEnchant extends CustomEnchant {
             double scale = maxHSpeed / hSpeed;
             applied.setX(applied.getX() * scale);
             applied.setZ(applied.getZ() * scale);
+        }
+
+        // エリトラ滑空中の極端な加速を防止する3D合成速度上限
+        if (gliding && glidingMaxSpeed > 0.0) {
+            double totalSpeed = applied.length();
+            if (totalSpeed > glidingMaxSpeed && totalSpeed > 1e-9) {
+                applied.multiply(glidingMaxSpeed / totalSpeed);
+            }
         }
 
         if (!Double.isFinite(applied.getX()) || !Double.isFinite(applied.getY()) || !Double.isFinite(applied.getZ())) {

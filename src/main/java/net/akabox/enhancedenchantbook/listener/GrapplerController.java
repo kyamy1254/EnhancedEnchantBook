@@ -2,7 +2,6 @@ package net.akabox.enhancedenchantbook.listener;
 
 import net.akabox.enhancedenchantbook.EnhancedEnchantBookPlugin;
 import net.akabox.enhancedenchantbook.enchantment.impl.ranged.GrapplerEnchant;
-import net.akabox.enhancedenchantbook.util.MessageUtils;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.title.Title;
@@ -57,10 +56,51 @@ public final class GrapplerController implements Listener {
     private final EnhancedEnchantBookPlugin plugin;
     private final Map<UUID, Session> activeSessions = new HashMap<>();
     private final Map<UUID, Long> cooldowns = new HashMap<>();
-    private final Map<UUID, Long> fallProtectionUntil = new HashMap<>();
+    private final Map<UUID, FallProtection> fallProtections = new HashMap<>();
     private final Map<UUID, NamedTextColor> indicatorColors = new HashMap<>();
     private final BukkitTask indicatorTask;
     private int indicatorTicks;
+
+    /**
+     * グラップラー使用後の着地落下保護状態。
+     * 落下ダメージを受けずに着地完了・安全媒体進入・期限切れとなった場合は自動解除する。
+     */
+    public static final class FallProtection {
+        private final long expiresAtMs;
+        private final long launchGraceUntilMs;
+        private boolean leftGround;
+        private int groundedChecks;
+
+        public FallProtection(long expiresAtMs, long nowMs, boolean wasAirborne) {
+            this.expiresAtMs = expiresAtMs;
+            this.launchGraceUntilMs = nowMs + (wasAirborne ? 150L : 350L);
+            this.leftGround = wasAirborne;
+            this.groundedChecks = 0;
+        }
+
+        public boolean isExpired(long nowMs) {
+            return nowMs > expiresAtMs;
+        }
+
+        /**
+         * プレイヤーの接地状態および安全媒体（水中・登攀・飛行）から保護を解除すべきか判定する。
+         */
+        public boolean shouldClear(boolean onGround, boolean inSafeMedium, long nowMs) {
+            if (isExpired(nowMs) || inSafeMedium) {
+                return true;
+            }
+            if (!onGround) {
+                leftGround = true;
+                groundedChecks = 0;
+                return false;
+            }
+            if (!leftGround) {
+                return nowMs >= launchGraceUntilMs;
+            }
+            groundedChecks++;
+            return groundedChecks >= 2;
+        }
+    }
 
     private record HeldGrappler(ItemStack item, EquipmentSlot hand, int level) {}
 
@@ -156,11 +196,38 @@ public final class GrapplerController implements Listener {
         return max > 0 && damage.getDamage() + cost >= max;
     }
 
+    /** 耐久値不足時のアクションバー通知コンポーネントを生成する。 */
+    public static Component durabilityWarningComponent(String lang) {
+        return Component.text("en".equalsIgnoreCase(lang) ? "Not enough durability!" : "耐久値が足りません！",
+                NamedTextColor.RED);
+    }
+
+    /** 2tickごとに着地済み・安全媒体進入済みの落下保護を自動解除する。 */
+    private void updateFallProtections(long now) {
+        if (fallProtections.isEmpty()) {
+            return;
+        }
+        var it = fallProtections.entrySet().iterator();
+        while (it.hasNext()) {
+            var entry = it.next();
+            Player p = Bukkit.getPlayer(entry.getKey());
+            if (p == null || !p.isOnline() || p.isDead()) {
+                it.remove();
+                continue;
+            }
+            boolean inSafeMedium = p.isInWater() || p.isClimbing() || p.isFlying();
+            if (entry.getValue().shouldClear(p.isOnGround(), inSafeMedium, now)) {
+                it.remove();
+            }
+        }
+    }
+
     /** 2tickごとに所持者のクールダウン・射程・装填状態をサブタイトルで表示する。 */
     private void tickIndicator() {
         indicatorTicks++;
         GrapplerEnchant grappler = getEnchant();
         long now = System.currentTimeMillis();
+        updateFallProtections(now);
 
         for (Player player : Bukkit.getOnlinePlayers()) {
             if (grappler == null || !grappler.isEnabled() || player.isDead()
@@ -291,7 +358,7 @@ public final class GrapplerController implements Listener {
         int durabilityCost = grappler.getDurabilityCost();
         if (player.getGameMode() != GameMode.CREATIVE && grappler.isToolProtectionEnabled()
                 && wouldBreakTool(item, durabilityCost)) {
-            MessageUtils.sendMessage(plugin, player, "grappler-protection");
+            player.sendActionBar(durabilityWarningComponent(plugin.getConfigManager().getLanguage()));
             if (soundsEnabled()) {
                 player.playSound(player.getLocation(), Sound.BLOCK_ANVIL_LAND, 0.4f, 1.5f);
             }
@@ -405,10 +472,12 @@ public final class GrapplerController implements Listener {
                 arrow.getLocation().toVector(),
                 player.getVelocity(),
                 player.isOnGround(),
+                player.isGliding(),
                 effectiveRange,
                 grappler.getPullBaseSpeed(),
                 grappler.getPullDistanceFactor(),
-                grappler.getPullMaxDistanceSpeed()
+                grappler.getPullMaxDistanceSpeed(),
+                grappler.getGlidingMaxSpeed()
         );
         if (impulse == null) {
             return;
@@ -424,7 +493,8 @@ public final class GrapplerController implements Listener {
 
         int protSeconds = grappler.getFallDamageProtectionSeconds();
         if (protSeconds > 0) {
-            fallProtectionUntil.put(uuid, System.currentTimeMillis() + protSeconds * 1000L);
+            long now = System.currentTimeMillis();
+            fallProtections.put(uuid, new FallProtection(now + protSeconds * 1000L, now, airborne));
         }
 
         if (airborne) {
@@ -463,15 +533,13 @@ public final class GrapplerController implements Listener {
         if (!(event.getEntity() instanceof Player player) || event.getCause() != EntityDamageEvent.DamageCause.FALL) {
             return;
         }
-        Long until = fallProtectionUntil.remove(player.getUniqueId());
-        if (until == null) {
+        FallProtection protection = fallProtections.remove(player.getUniqueId());
+        if (protection == null || protection.isExpired(System.currentTimeMillis())) {
             return;
         }
-        if (System.currentTimeMillis() <= until) {
-            event.setCancelled(true);
-            if (soundsEnabled()) {
-                player.playSound(player.getLocation(), Sound.BLOCK_SLIME_BLOCK_FALL, 1.0f, 1.2f);
-            }
+        event.setCancelled(true);
+        if (soundsEnabled()) {
+            player.playSound(player.getLocation(), Sound.BLOCK_SLIME_BLOCK_FALL, 1.0f, 1.2f);
         }
     }
 
@@ -496,7 +564,7 @@ public final class GrapplerController implements Listener {
         UUID uuid = player.getUniqueId();
         endSession(uuid);
         cooldowns.remove(uuid);
-        fallProtectionUntil.remove(uuid);
+        fallProtections.remove(uuid);
         clearIndicator(player);
     }
 
@@ -524,7 +592,7 @@ public final class GrapplerController implements Listener {
             clearIndicator(player);
         }
         cooldowns.clear();
-        fallProtectionUntil.clear();
+        fallProtections.clear();
         indicatorColors.clear();
     }
 }

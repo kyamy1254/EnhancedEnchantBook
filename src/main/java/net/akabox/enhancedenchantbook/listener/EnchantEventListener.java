@@ -1441,18 +1441,54 @@ public class EnchantEventListener implements Listener {
     private static boolean isCrossbowAmmo(Material type) {
         return type == Material.ARROW || type == Material.SPECTRAL_ARROW || type == Material.TIPPED_ARROW || type == Material.FIREWORK_ROCKET;
     }
+
+    /**
+     * クロスボウの自動装填弾薬スロットを決定する。
+     * オフハンドに弾薬があれば最優先(40)、オフハンドに弾薬がない場合はインベントリ内の通常矢(ARROW)を最優先し、
+     * 通常矢がない場合のみ光の矢・効果付き矢・ロケット花火へフォールバックする。
+     */
+    static int selectCrossbowAmmoSlot(Material offhandType, int offhandAmount,
+                                      Material[] storageTypes, int[] storageAmounts) {
+        if (offhandType != null && isCrossbowAmmo(offhandType) && offhandAmount > 0) {
+            return 40;
+        }
+        if (storageTypes == null || storageAmounts == null) {
+            return -1;
+        }
+        int len = Math.min(storageTypes.length, storageAmounts.length);
+        int fallback = -1;
+        for (int i = 0; i < len; i++) {
+            Material type = storageTypes[i];
+            if (type == null || storageAmounts[i] <= 0) {
+                continue;
+            }
+            if (type == Material.ARROW) {
+                return i;
+            }
+            if (fallback < 0 && isCrossbowAmmo(type)) {
+                fallback = i;
+            }
+        }
+        return fallback;
+    }
+
     public void updateAutoReload(Player player) {
         queueReload(player, EquipmentSlot.HAND, null);
         queueReload(player, EquipmentSlot.OFF_HAND, null);
     }
     private int findCrossbowAmmo(Player player) {
         ItemStack offhand = player.getInventory().getItemInOffHand();
-        if (isCrossbowAmmo(offhand.getType()) && offhand.getAmount() > 0) return 40;
-        for (int i = 0; i < player.getInventory().getStorageContents().length; i++) {
-            ItemStack ammo = player.getInventory().getItem(i);
-            if (ammo != null && isCrossbowAmmo(ammo.getType()) && ammo.getAmount() > 0) return i;
+        ItemStack[] storage = player.getInventory().getStorageContents();
+        Material[] types = new Material[storage.length];
+        int[] amounts = new int[storage.length];
+        for (int i = 0; i < storage.length; i++) {
+            ItemStack item = storage[i];
+            if (item != null) {
+                types[i] = item.getType();
+                amounts[i] = item.getAmount();
+            }
         }
-        return -1;
+        return selectCrossbowAmmoSlot(offhand.getType(), offhand.getAmount(), types, amounts);
     }
     private void queueReload(Player player, EquipmentSlot hand, EntityShootBowEvent shot) {
         if (!player.isOnline() || shot == null && player.isHandRaised()) return;

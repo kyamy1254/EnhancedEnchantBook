@@ -15,7 +15,7 @@ extract-not-enough-exp: "&cエンチャント抽出に必要な経験値が足�
 extract-no-empty-book: "&cオフハンドに &e本 (BOOK)&c を所持している必要があります。"
 extract-not-enough-books: "&c抽出するエンチャント数分の本がオフハンドに必要です！ (必要: &e{count} 冊&c)"
 lumberjack-protection: "&c[一括伐採] 斧の耐久値が残りわずかなため、一括伐採を停止しました。"
-grappler-protection: "&c[グラップラー] クロスボウの耐久値が残りわずかなため、発射を停止しました。"
+grappler-protection: "&c耐久値が足りません！"
 too-expensive-bypassed: "&a金床のコスト上限を突破して合成可能になりました！ (消費レベル: &e{cost} Lv&a)"
 gui-title: "&1&lエンチャントカタログ"
 gui-next-page: "&a次のページ &7(&e{page}&7/&e{max}&7)"
