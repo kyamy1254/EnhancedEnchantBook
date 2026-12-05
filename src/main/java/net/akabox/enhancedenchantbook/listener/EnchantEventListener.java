@@ -73,6 +73,8 @@ public class EnchantEventListener implements Listener {
     private final Set<SoulRetention> pendingSoulRetentions = new HashSet<>();
     private final Map<UUID, Location> pendingPickupSounds = new HashMap<>();
     private final Map<UUID, Integer> bowDrawStart = new HashMap<>();
+    private final Map<UUID, Integer> recoilAirborneShots = new HashMap<>();
+    private final Map<UUID, Integer> recoilLastSelfTick = new HashMap<>();
     private org.bukkit.scheduler.BukkitTask pickupSoundTask;
     private void queuePickupSound(Player player, Location location) {
         if (!plugin.isEnabled() || !sound("telepathy")) return;
@@ -689,8 +691,14 @@ public class EnchantEventListener implements Listener {
     // Retain the victim's bound gear before a killer's HIGHEST-priority loot reservation.
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onPlayerDeath(PlayerDeathEvent event) {
-        if (event.getKeepInventory()) return;
+        if (event.getKeepInventory()) {
+            recoilAirborneShots.remove(event.getEntity().getUniqueId());
+            recoilLastSelfTick.remove(event.getEntity().getUniqueId());
+            return;
+        }
         Player player = event.getEntity();
+        recoilAirborneShots.remove(player.getUniqueId());
+        recoilLastSelfTick.remove(player.getUniqueId());
         SoulboundEnchant soulbound = (SoulboundEnchant) plugin.getRegistry().getEnchant("soulbound");
         if (soulbound == null || !soulbound.isEnabled()) return;
 
@@ -1036,15 +1044,37 @@ public class EnchantEventListener implements Listener {
                         if (sound("recoil")) playSound(player, player.getLocation(), Sound.ENTITY_PLAYER_ATTACK_KNOCKBACK, 0.5f, 1.4f);
                     }
                 } else {
-                    double multiplier = rc.getForceMultiplier(lvl) * force;
-                    // 環境に応じた倍率上限
-                    if (player.isGliding()) multiplier = Math.min(multiplier, rc.getGlidingMaxMultiplier());
-                    else if (player.isInWater()) multiplier = Math.min(multiplier, rc.getSwimmingMaxMultiplier());
-                    Vector projVel = event.getProjectile().getVelocity();
-                    if (multiplier > 0.01 && projVel.lengthSquared() > 1e-6) {
-                        // 発射方向と逆方向に吹き飛ばす (ゼロ割防止・NaNガード)
-                        Vector recoilDir = projVel.clone().normalize().multiply(-1);
-                        player.setVelocity(player.getVelocity().add(recoilDir.multiply(multiplier)));
+                    UUID uuid = player.getUniqueId();
+                    int currentTick = Bukkit.getCurrentTick();
+                    Integer lastTick = recoilLastSelfTick.get(uuid);
+                    int ticksSince = lastTick != null ? Math.max(0, currentTick - lastTick) : Integer.MAX_VALUE;
+                    int shots = recoilAirborneShots.getOrDefault(uuid, 0);
+                    boolean grounded = player.isOnGround() && !player.isGliding() && !player.isFlying();
+                    RecoilEnchant.SelfRecoilResult result = RecoilEnchant.calculateSelfRecoil(
+                            player.getVelocity(),
+                            event.getProjectile().getVelocity(),
+                            rc.getForceMultiplier(lvl) * force,
+                            grounded,
+                            player.isGliding(),
+                            player.isInWater(),
+                            shots,
+                            ticksSince,
+                            rc.getGlidingMaxMultiplier(),
+                            rc.getSwimmingMaxMultiplier(),
+                            rc.getAirborneMaxMultiplier(),
+                            rc.getAirborneMaxShots(),
+                            rc.getAirborneMaxSpeed(),
+                            rc.getAirborneMaxUpwardSpeed(),
+                            rc.getSelfRecoilCooldownTicks()
+                    );
+                    if (result.nextAirborneShots() <= 0) {
+                        recoilAirborneShots.remove(uuid);
+                    } else {
+                        recoilAirborneShots.put(uuid, result.nextAirborneShots());
+                    }
+                    if (result.applied()) {
+                        player.setVelocity(result.velocity());
+                        recoilLastSelfTick.put(uuid, currentTick);
                         if (sound("recoil")) playSound(player, player.getLocation(), Sound.ENTITY_TNT_PRIMED, 0.4f, 1.5f);
                     }
                 }
@@ -1177,6 +1207,8 @@ public class EnchantEventListener implements Listener {
         lastMineClicks.remove(event.getPlayer().getUniqueId());
         processingPlayers.remove(event.getPlayer().getUniqueId());
         bowDrawStart.remove(event.getPlayer().getUniqueId());
+        recoilAirborneShots.remove(event.getPlayer().getUniqueId());
+        recoilLastSelfTick.remove(event.getPlayer().getUniqueId());
         reloadRequests.keySet().removeIf(key->key.startsWith(event.getPlayer().getUniqueId()+":"));
     }
 
@@ -1220,6 +1252,10 @@ public class EnchantEventListener implements Listener {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onPlayerMove(PlayerMoveEvent event) {
         Player player = event.getPlayer();
+        if (recoilAirborneShots.containsKey(player.getUniqueId())
+                && (player.isOnGround() || player.isInWater() || player.isClimbing())) {
+            recoilAirborneShots.remove(player.getUniqueId());
+        }
         if (event.getTo() != null && (!event.getFrom().getWorld().equals(event.getTo().getWorld())
                 || event.getFrom().distanceSquared(event.getTo()) > 0.0001)) stopFelling(player);
     }
@@ -1418,6 +1454,8 @@ public class EnchantEventListener implements Listener {
         fellingMessages.clear();
         processingPlayers.clear();
         lastMineClicks.clear();
+        recoilAirborneShots.clear();
+        recoilLastSelfTick.clear();
     }
 
     // =========================================================================

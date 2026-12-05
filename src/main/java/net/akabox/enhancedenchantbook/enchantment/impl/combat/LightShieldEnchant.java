@@ -22,7 +22,7 @@ public class LightShieldEnchant extends CustomEnchant {
         return material == Material.SHIELD;
     }
 
-    /** 盾構え中に MOVEMENT_SPEED へ MULTIPLY_SCALAR_1 として適用する加算倍率を返す。 */
+    /** 盾構え中に MOVEMENT_SPEED 互換係数（use_effects 変換元）として使用する設定値を返す。 */
     public double getSpeedMultiplier(int level) {
         int clamped = Math.max(1, Math.min(3, level));
         double fallback = switch (clamped) {
@@ -34,5 +34,19 @@ public class LightShieldEnchant extends CustomEnchant {
             return fallback;
         }
         return plugin.getConfigManager().getEnchantmentsConfig().getDouble("enchantments." + id + ".speed-multiplier-lv" + clamped, fallback);
+    }
+
+    /** 設定倍率（旧属性加算値: 1.33/2.67/4.0）を minecraft:use_effects の speed_multiplier (0.2〜1.0) へ変換する。 */
+    public static float toUseSpeedMultiplier(double speedBonus) {
+        if (!Double.isFinite(speedBonus) || speedBonus <= 0.0) {
+            return 0.2f;
+        }
+        double effective = 0.2 * (1.0 + speedBonus);
+        return (float) Math.max(0.2, Math.min(1.0, effective));
+    }
+
+    /** 指定レベルの盾構え中移動速度係数（0.2〜1.0、Lv3で1.0）を返す。 */
+    public float getUseSpeedMultiplier(int level) {
+        return toUseSpeedMultiplier(getSpeedMultiplier(level));
     }
 }
