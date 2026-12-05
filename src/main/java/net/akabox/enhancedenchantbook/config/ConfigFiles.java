@@ -90,20 +90,28 @@ public final class ConfigFiles {
     }
     public static void save(Loaded loaded) throws IOException {
         if(!loaded.changed()) return;
-        Path path=loaded.path(), directory=path.getParent();
+        saveYaml(loaded.path(), loaded.yaml(), loaded.original());
+    }
+    /** YAML設定ファイルをバックアップ付きでUTF-8アトミック保存する。 */
+    public static void saveYaml(Path path, YamlConfiguration yaml) throws IOException {
+        String current = Files.exists(path) ? Files.readString(path, StandardCharsets.UTF_8) : null;
+        saveYaml(path, yaml, current);
+    }
+    private static void saveYaml(Path path, YamlConfiguration yaml, String expectedOriginal) throws IOException {
+        Path directory = path.getParent();
         Files.createDirectories(directory);
         // Abort if the operator edited the file while the new snapshot was being validated.
-        String current=Files.exists(path)?Files.readString(path,StandardCharsets.UTF_8):null;
-        if(!java.util.Objects.equals(current,loaded.original())) throw new IOException("Config changed during upgrade: "+path);
-        if(current!=null) {
-            Path backup=directory.resolve("config-backups").resolve(UUID.randomUUID().toString());
-            Files.createDirectories(backup); Files.copy(path,backup.resolve(path.getFileName()));
+        String current = Files.exists(path) ? Files.readString(path, StandardCharsets.UTF_8) : null;
+        if(!java.util.Objects.equals(current, expectedOriginal)) throw new IOException("Config changed during upgrade: " + path);
+        if(current != null) {
+            Path backup = directory.resolve("config-backups").resolve(UUID.randomUUID().toString());
+            Files.createDirectories(backup); Files.copy(path, backup.resolve(path.getFileName()));
         }
-        Path temporary=Files.createTempFile(directory,"eeb-config-",".tmp");
+        Path temporary = Files.createTempFile(directory, "eeb-config-", ".tmp");
         try {
-            Files.writeString(temporary,loaded.yaml().saveToString(),StandardCharsets.UTF_8);
-            try { Files.move(temporary,path,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING); }
-            catch(AtomicMoveNotSupportedException ex) { Files.move(temporary,path,StandardCopyOption.REPLACE_EXISTING); }
+            Files.writeString(temporary, yaml.saveToString(), StandardCharsets.UTF_8);
+            try { Files.move(temporary, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING); }
+            catch(AtomicMoveNotSupportedException ex) { Files.move(temporary, path, StandardCopyOption.REPLACE_EXISTING); }
         } finally { Files.deleteIfExists(temporary); }
     }
 }

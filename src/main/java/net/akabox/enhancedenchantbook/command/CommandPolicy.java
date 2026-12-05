@@ -19,6 +19,9 @@ public final class CommandPolicy {
     public record Route(Scope scope, List<String> arguments) {}
     public static final List<String> CATEGORIES = List.of("all", "mining", "forestry", "farming", "combat", "ranged", "armor", "books");
     public static final List<String> LIST_CATEGORIES = List.of("all", "mining", "farming", "combat", "ranged", "armor");
+    public static final List<String> CONFIG_ACTIONS = List.of("diff", "edit", "get", "help", "info", "list", "reset", "save");
+    public static final List<String> CONFIG_MODES = List.of("temp", "save");
+    public static final List<String> CONFIG_SCOPES = List.of("all", "config", "enchantments", "loot", "vanilla_limits");
     private static final List<Entry> ENTRIES = List.of(
             new Entry("menu",Scope.USER,"enhancedenchantbook.gui",true,"menu",0,0),
             new Entry("list",Scope.USER,"enhancedenchantbook.use",false,"list [category|page]",0,1),
@@ -28,6 +31,7 @@ public final class CommandPolicy {
             new Entry("enchant",Scope.ADMIN,"enhancedenchantbook.admin",true,"enchant <enchant> [level]",1,2),
             new Entry("testkit",Scope.ADMIN,"enhancedenchantbook.admin",true,"testkit [category]",0,1),
             new Entry("datapack",Scope.ADMIN,"enhancedenchantbook.admin",false,"datapack <status|reload>",1,1),
+            new Entry("config",Scope.ADMIN,"enhancedenchantbook.admin",false,"config <edit|get|info|list|reset|diff|save> ...",0,4),
             new Entry("reload",Scope.ADMIN,"enhancedenchantbook.admin",false,"reload",0,0));
     public static String normalize(String value) { return value.toLowerCase(Locale.ROOT); }
     public static Entry entry(String name) {

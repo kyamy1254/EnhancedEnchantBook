@@ -23,11 +23,11 @@ class CommandPolicyTest {
         var admin=permissions("enhancedenchantbook.admin");
         assertTrue(CommandPolicy.canUse(admin,true));
         assertTrue(CommandPolicy.available(CommandPolicy.Scope.USER,admin,true).isEmpty());
-        assertEquals(6,CommandPolicy.available(CommandPolicy.Scope.ADMIN,admin,true).size());
+        assertEquals(7,CommandPolicy.available(CommandPolicy.Scope.ADMIN,admin,true).size());
     }
     @Test void consoleHelpOnlyContainsCommandsItCanExecute() {
         var admin=permissions("enhancedenchantbook.admin");
-        assertEquals(Set.of("give","datapack","reload"),new HashSet<>(CommandPolicy.available(null,admin,false).stream().map(CommandPolicy.Entry::name).toList()));
+        assertEquals(Set.of("give","datapack","config","reload"),new HashSet<>(CommandPolicy.available(null,admin,false).stream().map(CommandPolicy.Entry::name).toList()));
     }
     @Test void groupedAndLegacySpellingsResolveToTheSameLeaf() {
         assertEquals(CommandPolicy.Scope.ADMIN,CommandPolicy.route(new String[]{"AdMiN","give","Alex"}).scope());

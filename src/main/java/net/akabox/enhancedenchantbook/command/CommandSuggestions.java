@@ -6,10 +6,28 @@ import java.util.function.Supplier;
 
 /** No Bukkit access occurs until the requested route has passed authorization. */
 public final class CommandSuggestions {
+    /** 設定補完用の遅延プロバイダ（認可後にのみ参照される）。 */
+    public interface ConfigSuggestionsProvider {
+        List<String> keys();
+        List<String> valuesFor(String key);
+
+        ConfigSuggestionsProvider EMPTY = new ConfigSuggestionsProvider() {
+            @Override public List<String> keys() { return List.of(); }
+            @Override public List<String> valuesFor(String key) { return List.of(); }
+        };
+    }
+
     private CommandSuggestions() {}
     public static List<String> suggest(String[] raw, Predicate<String> permissions, boolean player,
                                        Supplier<Map<String,Integer>> enchantments,
                                        Supplier<List<String>> visiblePlayers) {
+        return suggest(raw, permissions, player, enchantments, visiblePlayers, ConfigSuggestionsProvider.EMPTY);
+    }
+
+    public static List<String> suggest(String[] raw, Predicate<String> permissions, boolean player,
+                                       Supplier<Map<String,Integer>> enchantments,
+                                       Supplier<List<String>> visiblePlayers,
+                                       ConfigSuggestionsProvider configProvider) {
         if (!CommandPolicy.canUse(permissions,player)) return List.of();
         String[] input = raw.length==0 ? new String[]{""} : raw;
         if (input.length==1) {
@@ -32,6 +50,7 @@ public final class CommandSuggestions {
                 || !entry.available(permissions,player)) return List.of();
         String prefix=args.getLast();
         int index=args.size()-1;
+        if (entry.name().equals("config")) return suggestConfig(args, index, prefix, configProvider);
         if (index==1 && entry.name().equals("give")) return matching(visiblePlayers.get(),prefix);
         if (index==1 && entry.name().equals("list")) {
             List<String> choices=new ArrayList<>(CommandPolicy.LIST_CATEGORIES);
@@ -57,6 +76,46 @@ public final class CommandSuggestions {
             return matching(levels,prefix);
         }
         return List.of();
+    }
+    private static List<String> suggestConfig(List<String> args, int index, String prefix, ConfigSuggestionsProvider configProvider) {
+        if (index == 1) return matching(CommandPolicy.CONFIG_ACTIONS, prefix);
+        String action = CommandPolicy.normalize(args.get(1));
+        if (index == 2) {
+            if (Set.of("edit", "get", "info", "reset").contains(action)) {
+                return matchingKey(configProvider.keys(), prefix);
+            }
+            if (action.equals("list")) {
+                LinkedHashSet<String> filters = new LinkedHashSet<>(CommandPolicy.CONFIG_SCOPES);
+                filters.addAll(List.of("1", "2", "3"));
+                for (String key : configProvider.keys()) {
+                    if (key.startsWith("enchantments.")) {
+                        int secondDot = key.indexOf('.', "enchantments.".length());
+                        if (secondDot > 0) filters.add(key.substring(0, secondDot));
+                    }
+                }
+                return matchingKey(filters, prefix);
+            }
+            if (action.equals("save")) return matching(CommandPolicy.CONFIG_SCOPES, prefix);
+            return List.of();
+        }
+        if (index == 3) {
+            if (action.equals("edit")) return matching(configProvider.valuesFor(args.get(2)), prefix);
+            if (action.equals("reset")) return matching(CommandPolicy.CONFIG_MODES, prefix);
+            if (action.equals("list")) return matching(List.of("1", "2", "3", "4", "5"), prefix);
+            return List.of();
+        }
+        if (index == 4 && action.equals("edit")) {
+            return matching(CommandPolicy.CONFIG_MODES, prefix);
+        }
+        return List.of();
+    }
+    private static List<String> matchingKey(Collection<String> choices, String prefix) {
+        List<String> startsWith = matching(choices, prefix);
+        String normalized = CommandPolicy.normalize(prefix);
+        if (!startsWith.isEmpty() || normalized.isEmpty()) return startsWith;
+        return choices.stream()
+                .filter(value -> CommandPolicy.normalize(value).contains(normalized))
+                .distinct().sorted(String.CASE_INSENSITIVE_ORDER).toList();
     }
     private static List<String> matching(Collection<String> choices,String prefix) {
         String normalized=CommandPolicy.normalize(prefix);

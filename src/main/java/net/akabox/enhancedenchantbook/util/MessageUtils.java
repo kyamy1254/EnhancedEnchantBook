@@ -41,8 +41,10 @@ public final class MessageUtils {
     private static String styleKey(String key) {
         if(java.util.Set.of("no-permission","only-player","unknown-command","player-not-found","invalid-enchantment","invalid-level",
                 "extract-no-enchants","extract-not-enough-exp","extract-no-empty-book","command-reload-failed","command-hold-item",
-                "command-incompatible-item","command-conflicting-enchantment").contains(key)) return "style-error";
-        if(java.util.Set.of("config-reloaded","book-given","book-received","item-enchanted","extract-success","command-testkit-given").contains(key)) return "style-success";
+                "command-incompatible-item","command-conflicting-enchantment",
+                "command-config-unknown-key","command-config-invalid-mode","command-config-edit-failed").contains(key)) return "style-error";
+        if(java.util.Set.of("config-reloaded","book-given","book-received","item-enchanted","extract-success","command-testkit-given",
+                "command-config-edited-temp","command-config-edited-saved","command-config-reset-temp","command-config-reset-saved","command-config-saved").contains(key)) return "style-success";
         if(java.util.Set.of("command-usage","command-restart-required","command-testkit-warning","command-datapack-exported","lumberjack-protection").contains(key)) return "style-warning";
         return "style-info";
     }

@@ -1,6 +1,7 @@
 package net.akabox.enhancedenchantbook.command;
 
 import net.akabox.enhancedenchantbook.EnhancedEnchantBookPlugin;
+import net.akabox.enhancedenchantbook.config.ConfigEditor;
 import net.akabox.enhancedenchantbook.enchantment.CustomEnchant;
 import net.akabox.enhancedenchantbook.gui.EnchantmentMenuGUI;
 import net.akabox.enhancedenchantbook.util.MessageUtils;
@@ -205,6 +206,308 @@ public class EnhancedEnchantCommand implements CommandExecutor, TabCompleter, io
                     default -> usage(sender,label,entry);
                 }
             }
+            case "config" -> handleConfig(sender, label, entry, args);
+        }
+    }
+
+    private void handleConfig(CommandSender sender, String label, CommandPolicy.Entry entry, String[] args) {
+        ConfigEditor editor = plugin.getConfigManager().getConfigEditor();
+        String lang = plugin.getConfigManager().getLanguage();
+        boolean isJa = "ja".equalsIgnoreCase(lang);
+        if (editor == null) {
+            MessageUtils.sendMessage(plugin, sender, "command-config-edit-failed",
+                    Map.of("key", "-", "reason", isJa ? "設定エディタが初期化されていません。" : "Config editor is not initialized."));
+            return;
+        }
+        if (args.length == 1 || CommandPolicy.normalize(args[1]).equals("help")) {
+            sendConfigHelp(sender, label, isJa);
+            return;
+        }
+        String action = CommandPolicy.normalize(args[1]);
+        switch (action) {
+            case "get", "info" -> {
+                if (args.length != 3) {
+                    MessageUtils.sendMessage(plugin, sender, "command-usage",
+                            Map.of("usage", "/" + label + " config " + action + " <key>"));
+                    return;
+                }
+                ConfigEditor.SettingInfo info = editor.inspect(args[2], lang).orElse(null);
+                if (info == null) {
+                    MessageUtils.sendMessage(plugin, sender, "command-config-unknown-key", Map.of("key", args[2]));
+                    return;
+                }
+                sendConfigInfoPanel(sender, info, isJa);
+            }
+            case "edit" -> {
+                if (args.length != 4 && args.length != 5) {
+                    MessageUtils.sendMessage(plugin, sender, "command-usage",
+                            Map.of("usage", "/" + label + " config edit <key> <value> [temp|save]"));
+                    return;
+                }
+                ConfigEditor.PersistenceMode mode = ConfigEditor.PersistenceMode.TEMP;
+                if (args.length == 5) {
+                    mode = parsePersistenceMode(args[4]);
+                    if (mode == null) {
+                        MessageUtils.sendMessage(plugin, sender, "command-config-invalid-mode", Map.of("mode", args[4]));
+                        return;
+                    }
+                }
+                try {
+                    ConfigEditor.EditResult result = editor.edit(args[2], args[3], mode, lang);
+                    ConfigEditor.SettingInfo info = result.info();
+                    if ("config.language".equals(info.key())) {
+                        plugin.getConfigManager().applyLanguage(String.valueOf(info.currentValue()));
+                    }
+                    if (mode == ConfigEditor.PersistenceMode.SAVE) {
+                        MessageUtils.sendMessage(plugin, sender, "command-config-edited-saved", Map.of(
+                                "key", info.key(),
+                                "old", ConfigEditor.formatValue(result.previousValue()),
+                                "new", ConfigEditor.formatValue(info.currentValue()),
+                                "file", info.fileName()
+                        ));
+                    } else {
+                        MessageUtils.sendMessage(plugin, sender, "command-config-edited-temp", Map.of(
+                                "key", info.key(),
+                                "old", ConfigEditor.formatValue(result.previousValue()),
+                                "new", ConfigEditor.formatValue(info.currentValue())
+                        ));
+                        MessageUtils.sendMessage(plugin, sender, "command-config-temp-hint");
+                    }
+                    if (info.restartRequired()) {
+                        MessageUtils.sendMessage(plugin, sender, "command-restart-required");
+                    }
+                } catch (Exception ex) {
+                    MessageUtils.sendMessage(plugin, sender, "command-config-edit-failed", Map.of(
+                            "key", args[2],
+                            "reason", String.valueOf(ex.getMessage())
+                    ));
+                }
+            }
+            case "reset" -> {
+                if (args.length != 3 && args.length != 4) {
+                    MessageUtils.sendMessage(plugin, sender, "command-usage",
+                            Map.of("usage", "/" + label + " config reset <key> [temp|save]"));
+                    return;
+                }
+                ConfigEditor.PersistenceMode mode = ConfigEditor.PersistenceMode.TEMP;
+                if (args.length == 4) {
+                    mode = parsePersistenceMode(args[3]);
+                    if (mode == null) {
+                        MessageUtils.sendMessage(plugin, sender, "command-config-invalid-mode", Map.of("mode", args[3]));
+                        return;
+                    }
+                }
+                try {
+                    ConfigEditor.EditResult result = editor.reset(args[2], mode, lang);
+                    ConfigEditor.SettingInfo info = result.info();
+                    if ("config.language".equals(info.key())) {
+                        plugin.getConfigManager().applyLanguage(String.valueOf(info.currentValue()));
+                    }
+                    if (mode == ConfigEditor.PersistenceMode.SAVE) {
+                        MessageUtils.sendMessage(plugin, sender, "command-config-reset-saved", Map.of(
+                                "key", info.key(),
+                                "value", ConfigEditor.formatValue(info.currentValue()),
+                                "file", info.fileName()
+                        ));
+                    } else {
+                        MessageUtils.sendMessage(plugin, sender, "command-config-reset-temp", Map.of(
+                                "key", info.key(),
+                                "value", ConfigEditor.formatValue(info.currentValue())
+                        ));
+                        if (info.temporary()) {
+                            MessageUtils.sendMessage(plugin, sender, "command-config-temp-hint");
+                        }
+                    }
+                    if (info.restartRequired()) {
+                        MessageUtils.sendMessage(plugin, sender, "command-restart-required");
+                    }
+                } catch (Exception ex) {
+                    MessageUtils.sendMessage(plugin, sender, "command-config-edit-failed", Map.of(
+                            "key", args[2],
+                            "reason", String.valueOf(ex.getMessage())
+                    ));
+                }
+            }
+            case "list" -> handleConfigList(sender, label, editor, args, lang, isJa);
+            case "diff" -> {
+                if (args.length != 2) {
+                    MessageUtils.sendMessage(plugin, sender, "command-usage",
+                            Map.of("usage", "/" + label + " config diff"));
+                    return;
+                }
+                List<ConfigEditor.SettingInfo> changed = editor.diff(lang);
+                if (changed.isEmpty()) {
+                    MessageUtils.sendMessage(plugin, sender, "command-config-diff-empty");
+                    return;
+                }
+                List<String> lines = new ArrayList<>();
+                for (ConfigEditor.SettingInfo info : changed) {
+                    String badge = buildStatusBadge(info, isJa);
+                    lines.add("&e" + info.key() + " &f= &b" + ConfigEditor.formatValue(info.currentValue()) + " " + badge);
+                    lines.add(isJa
+                            ? "&7  └ 既定値: &f" + ConfigEditor.formatValue(info.defaultValue())
+                            + (info.temporary() ? " &7/ 保存値: &f" + ConfigEditor.formatValue(info.persistedValue()) : "")
+                            : "&7  └ Default: &f" + ConfigEditor.formatValue(info.defaultValue())
+                            + (info.temporary() ? " &7/ Saved: &f" + ConfigEditor.formatValue(info.persistedValue()) : ""));
+                }
+                MessageUtils.sendPanel(plugin, sender, "command-config-diff-title", lines);
+            }
+            case "save" -> {
+                if (args.length != 2 && args.length != 3) {
+                    MessageUtils.sendMessage(plugin, sender, "command-usage",
+                            Map.of("usage", "/" + label + " config save [all|config|enchantments|vanilla_limits|loot]"));
+                    return;
+                }
+                String scope = args.length == 3 ? CommandPolicy.normalize(args[2]) : "all";
+                if (!CommandPolicy.CONFIG_SCOPES.contains(scope)) {
+                    MessageUtils.sendMessage(plugin, sender, "command-usage",
+                            Map.of("usage", "/" + label + " config save [all|config|enchantments|vanilla_limits|loot]"));
+                    return;
+                }
+                try {
+                    ConfigEditor.SaveResult saved = editor.saveTemporary(scope);
+                    if (saved.savedKeyCount() == 0) {
+                        MessageUtils.sendMessage(plugin, sender, "command-config-nothing-to-save");
+                        return;
+                    }
+                    MessageUtils.sendMessage(plugin, sender, "command-config-saved", Map.of(
+                            "count", Integer.toString(saved.savedKeyCount()),
+                            "files", String.join(", ", saved.savedFiles())
+                    ));
+                } catch (Exception ex) {
+                    MessageUtils.sendMessage(plugin, sender, "command-config-edit-failed", Map.of(
+                            "key", scope,
+                            "reason", String.valueOf(ex.getMessage())
+                    ));
+                }
+            }
+            default -> usage(sender, label, entry);
+        }
+    }
+
+    private void handleConfigList(CommandSender sender, String label, ConfigEditor editor,
+                                  String[] args, String lang, boolean isJa) {
+        if (args.length > 4) {
+            MessageUtils.sendMessage(plugin, sender, "command-usage",
+                    Map.of("usage", "/" + label + " config list [filter|page] [page]"));
+            return;
+        }
+        String filter = null;
+        int requestedPage = 1;
+        if (args.length == 3) {
+            Integer maybePage = parsePositiveInt(args[2]);
+            if (maybePage != null) {
+                requestedPage = maybePage;
+            } else {
+                filter = args[2];
+            }
+        } else if (args.length == 4) {
+            filter = args[2];
+            Integer maybePage = parsePositiveInt(args[3]);
+            if (maybePage == null) {
+                MessageUtils.sendMessage(plugin, sender, "command-usage",
+                        Map.of("usage", "/" + label + " config list [filter] [page]"));
+                return;
+            }
+            requestedPage = maybePage;
+        }
+        List<ConfigEditor.SettingInfo> items = editor.list(filter, lang);
+        if (items.isEmpty()) {
+            MessageUtils.sendMessage(plugin, sender, "command-config-list-empty",
+                    Map.of("filter", filter == null ? "all" : filter));
+            return;
+        }
+        final int pageSize = 8;
+        int maxPages = Math.max(1, (items.size() + pageSize - 1) / pageSize);
+        int page = Math.max(1, Math.min(maxPages, requestedPage));
+        int from = (page - 1) * pageSize;
+        int to = Math.min(items.size(), from + pageSize);
+        List<String> lines = new ArrayList<>();
+        for (int i = from; i < to; i++) {
+            ConfigEditor.SettingInfo info = items.get(i);
+            String badge = buildStatusBadge(info, isJa);
+            String defaultNote = info.modifiedFromDefault()
+                    ? (isJa ? " &8(既定: " + ConfigEditor.formatValue(info.defaultValue()) + ")"
+                    : " &8(default: " + ConfigEditor.formatValue(info.defaultValue()) + ")")
+                    : "";
+            lines.add("&e" + info.key() + " &f= &b" + ConfigEditor.formatValue(info.currentValue())
+                    + (badge.isEmpty() ? "" : " " + badge) + defaultNote);
+            lines.add("&7  └ " + info.description());
+        }
+        String filterHint = (filter == null || filter.isBlank()) ? "" : filter + " ";
+        lines.add(isJa
+                ? "&7ページ &e" + page + "&7/&e" + maxPages + " &8(全" + items.size() + "件) | &f/" + label + " config list " + filterHint + "<ページ>"
+                : "&7Page &e" + page + "&7/&e" + maxPages + " &8(" + items.size() + " items) | &f/" + label + " config list " + filterHint + "<page>");
+        MessageUtils.sendPanel(plugin, sender, "command-config-list-title", lines);
+    }
+
+    private void sendConfigInfoPanel(CommandSender sender, ConfigEditor.SettingInfo info, boolean isJa) {
+        String badge = buildStatusBadge(info, isJa);
+        List<String> lines = new ArrayList<>();
+        lines.add((isJa ? "&e▶ &7項目: &f" : "&e▶ &7Key: &f") + info.key());
+        lines.add((isJa ? "&e▶ &7ファイル: &f" : "&e▶ &7File: &f") + info.fileName());
+        lines.add((isJa ? "&e▶ &7現在値: &b" : "&e▶ &7Current: &b") + ConfigEditor.formatValue(info.currentValue())
+                + (badge.isEmpty() ? "" : " " + badge));
+        if (info.temporary()) {
+            lines.add((isJa ? "&e▶ &7保存値: &f" : "&e▶ &7Saved: &f") + ConfigEditor.formatValue(info.persistedValue()));
+        }
+        lines.add((isJa ? "&e▶ &7既定値: &f" : "&e▶ &7Default: &f") + ConfigEditor.formatValue(info.defaultValue()));
+        lines.add((isJa ? "&e▶ &7型: &f" : "&e▶ &7Type: &f") + info.typeName());
+        lines.add((isJa ? "&e▶ &7説明: &f" : "&e▶ &7Description: &f") + info.description());
+        lines.add((isJa ? "&e▶ &7反映: " : "&e▶ &7Applies: ") + (info.restartRequired()
+                ? (isJa ? "&eサーバー再起動後 (データパック定義)" : "&eAfter server restart (datapack)")
+                : (isJa ? "&a即時反映" : "&aImmediate")));
+        MessageUtils.sendPanel(plugin, sender, "command-config-info-title", lines);
+    }
+
+    private void sendConfigHelp(CommandSender sender, String label, boolean isJa) {
+        String base = "/" + label + " config";
+        List<String> lines = isJa
+                ? List.of(
+                "&e" + base + " get|info <項目> &7: 現在値・既定値・型・説明を表示",
+                "&e" + base + " list [対象|ページ] [ページ] &7: 設定一覧・検索表示",
+                "&e" + base + " edit <項目> <値> [temp|save] &7: 値を変更（省略時は temp=一時適用）",
+                "&e" + base + " reset <項目> [temp|save] &7: 既定値へ戻す（省略時は temp）",
+                "&e" + base + " diff &7: 既定値との差異・未保存の一時変更を一覧表示",
+                "&e" + base + " save [all|ファイル名] &7: 一時変更をファイルへ保存",
+                "&7対象例: &fconfig.anvil.max-anvil-cost / enchantments.grappler.max-range / vanilla_limits.limits.sharpness / loot.chests.chance")
+                : List.of(
+                "&e" + base + " get|info <key> &7: Show current value, default, type, and description",
+                "&e" + base + " list [filter|page] [page] &7: List or filter settings",
+                "&e" + base + " edit <key> <value> [temp|save] &7: Edit value (defaults to temp)",
+                "&e" + base + " reset <key> [temp|save] &7: Reset to default (defaults to temp)",
+                "&e" + base + " diff &7: Show modified and unsaved temporary changes",
+                "&e" + base + " save [all|scope] &7: Persist temporary changes to disk",
+                "&7Examples: &fconfig.anvil.max-anvil-cost / enchantments.grappler.max-range / vanilla_limits.limits.sharpness / loot.chests.chance");
+        MessageUtils.sendPanel(plugin, sender, "command-config-help-title", lines);
+    }
+
+    private static String buildStatusBadge(ConfigEditor.SettingInfo info, boolean isJa) {
+        List<String> tags = new ArrayList<>();
+        if (info.temporary()) {
+            tags.add(isJa ? "&d[一時]" : "&d[TEMP]");
+        }
+        if (info.modifiedFromDefault()) {
+            tags.add(isJa ? "&6[変更]" : "&6[MOD]");
+        }
+        return String.join(" ", tags);
+    }
+
+    private static ConfigEditor.PersistenceMode parsePersistenceMode(String raw) {
+        String normalized = CommandPolicy.normalize(raw);
+        return switch (normalized) {
+            case "temp", "temporary" -> ConfigEditor.PersistenceMode.TEMP;
+            case "save", "persist", "file" -> ConfigEditor.PersistenceMode.SAVE;
+            default -> null;
+        };
+    }
+
+    private static Integer parsePositiveInt(String raw) {
+        try {
+            int value = Integer.parseInt(raw);
+            return value > 0 ? value : null;
+        } catch (NumberFormatException ex) {
+            return null;
         }
     }
     private Integer level(CommandSender sender,String[] args,int index,CustomEnchant enchant) {
@@ -404,6 +707,16 @@ public class EnhancedEnchantCommand implements CommandExecutor, TabCompleter, io
                 enchants.put(enchant.getId(),enchant.getMaxLevel());
             }
             return enchants;
-        },()->Bukkit.getOnlinePlayers().stream().filter(player->!(sender instanceof Player viewer) || viewer.canSee(player)).map(Player::getName).toList());
+        },()->Bukkit.getOnlinePlayers().stream().filter(player->!(sender instanceof Player viewer) || viewer.canSee(player)).map(Player::getName).toList(),
+                new CommandSuggestions.ConfigSuggestionsProvider() {
+                    @Override public List<String> keys() {
+                        ConfigEditor editor = plugin.getConfigManager().getConfigEditor();
+                        return editor != null ? editor.allKeys() : List.of();
+                    }
+                    @Override public List<String> valuesFor(String key) {
+                        ConfigEditor editor = plugin.getConfigManager().getConfigEditor();
+                        return editor != null ? editor.suggestValues(key) : List.of();
+                    }
+                });
     }
 }

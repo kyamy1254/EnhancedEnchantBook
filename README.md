@@ -60,6 +60,7 @@ Paper / Purpur **26.1.2・26.2**、Java **25**向けのエンチャント本プ�
 | `/eeb admin give <player> <enchant> [level]` | 管理者: 本付与 |
 | `/eeb admin enchant <enchant> [level]` | 管理者: 手持ち装備へ付与 |
 | `/eeb admin testkit [category]` | 管理者: 検証用装備 |
+| `/eeb admin config <edit|get|info|list|reset|diff|save>` | 管理者: 設定項目の確認・一時変更・ファイル保存・既定値リセット |
 | `/eeb admin reload` | 管理者: 設定再読み込みとデータパック再出力 |
 | `/eeb admin datapack status` | 管理者: パック状態確認 |
 | `/eeb admin datapack reload` | 管理者: データパック再出力。定義反映には再起動が必要 |

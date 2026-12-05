@@ -9,8 +9,20 @@ class CommandSuggestionsTest {
     private static final Predicate<String> USER=Set.of("enhancedenchantbook.use","enhancedenchantbook.gui","enhancedenchantbook.extract")::contains;
     private static final Predicate<String> ADMIN=permission->true;
     private static final Supplier<Map<String,Integer>> ENCHANTS=()->Map.of("agility",2,"auto_shot",3,"experience_boost",12);
+    private static final CommandSuggestions.ConfigSuggestionsProvider CONFIG=new CommandSuggestions.ConfigSuggestionsProvider() {
+        @Override public List<String> keys() {
+            return List.of("config.anvil.max-anvil-cost","config.language","enchantments.grappler.max-range","loot.chests.chance");
+        }
+        @Override public List<String> valuesFor(String key) {
+            return switch(key) {
+                case "config.language" -> List.of("ja","en");
+                case "config.anvil.max-anvil-cost" -> List.of("50");
+                default -> List.of();
+            };
+        }
+    };
     private List<String> complete(Predicate<String> permissions,boolean player,String... args) {
-        return CommandSuggestions.suggest(args,permissions,player,ENCHANTS,()->List.of("Alice","Bob"));
+        return CommandSuggestions.suggest(args,permissions,player,ENCHANTS,()->List.of("Alice","Bob"),CONFIG);
     }
     @Test void rootOffersUserLeavesAndTheAuthorizedAdminGroup() {
         assertEquals(List.of("extract","help","list","menu"),complete(USER,true,""));
@@ -55,8 +67,23 @@ class CommandSuggestionsTest {
         assertTrue(complete(ADMIN,true,"admin","datapack","status","").isEmpty());
     }
     @Test void consoleAndDeniedRootsHaveNoPlayerOnlyOrSensitiveSuggestions() {
-        assertEquals(List.of("datapack","give","help","reload"),complete(ADMIN,false,"admin",""));
+        assertEquals(List.of("config","datapack","give","help","reload"),complete(ADMIN,false,"admin",""));
         assertTrue(complete(ADMIN,false,"admin","book","").isEmpty());
         assertTrue(complete(permission->false,true,"").isEmpty());
+    }
+    @Test void configCompletionChecksPermissionAndCompletesActionsKeysValuesAndModes() {
+        CommandSuggestions.ConfigSuggestionsProvider deniedConfig=new CommandSuggestions.ConfigSuggestionsProvider() {
+            @Override public List<String> keys() { throw new AssertionError("unauthorized config lookup"); }
+            @Override public List<String> valuesFor(String key) { throw new AssertionError("unauthorized config value lookup"); }
+        };
+        assertTrue(CommandSuggestions.suggest(new String[]{"admin","config","edit",""},USER,true,ENCHANTS,List::of,deniedConfig).isEmpty());
+        assertEquals(List.of("diff","edit","get","help","info","list","reset","save"),complete(ADMIN,false,"admin","config",""));
+        assertEquals(List.of("config.anvil.max-anvil-cost","config.language"),complete(ADMIN,false,"admin","config","edit","config."));
+        assertEquals(List.of("enchantments.grappler.max-range"),complete(ADMIN,false,"admin","config","get","grappler"));
+        assertEquals(List.of("en","ja"),complete(ADMIN,false,"admin","config","edit","config.language",""));
+        assertEquals(List.of("save","temp"),complete(ADMIN,false,"admin","config","edit","config.language","en",""));
+        assertEquals(List.of("save","temp"),complete(ADMIN,false,"admin","config","reset","config.language",""));
+        assertEquals(List.of("all","config","enchantments","loot","vanilla_limits"),complete(ADMIN,false,"admin","config","save",""));
+        assertEquals(List.of("1","2","3","all","config","enchantments","enchantments.grappler","loot","vanilla_limits"),complete(ADMIN,false,"admin","config","list",""));
     }
 }

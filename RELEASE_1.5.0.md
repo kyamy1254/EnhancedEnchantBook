@@ -41,5 +41,6 @@
   - 抽出されるエンチャント数と同数の本をオフハンドに要求するよう改善（本の増殖を防止）。
   - エンチャント本（`ENCHANTED_BOOK`）を元にして全エンチャントを抽出した際、空のエンチャント本ではなく通常の本（`BOOK`）へ変換するよう修正。
 - **検証キット・GUI・コマンド更新**:
-  - `/eeb admin testkit` および `/function enhancedenchantbook:test_all` に「グラップラー Lv3」「グラップラー + 自動装填」クロスボウおよびエンチャント本を追加（全31種対応）。
+  - `/eeb admin testkit` および `/function enhancedenchantbook:test_all` に「グラップラー Lv3」「グラップラー + 自動装填」クロスボウおよびエンチャント本を追加（全35種対応）。
   - `/eeb menu`（`RANGED` カテゴリ）および `/eeb list ranged` に `grappler` を追加。
+  - `/eeb admin config` コマンド群（`edit <項目> <値> [temp|save]`, `get`/`info`, `list`, `reset`, `diff`, `save`）を新設。4つの設定ファイル全項目の現在値・既定値・型・日英説明の確認、TAB補完による編集、`ConfigValidator` による変更前検証、およびメモリ上の一時反映（`temp`）とバックアップ付きYAML永続保存（`save`）の切り替えに対応。

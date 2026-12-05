@@ -20,6 +20,9 @@ public class ConfigManager {
     private FileConfiguration vanillaLimitsConfig;
     private FileConfiguration lootConfig;
     private FileConfiguration messagesConfig;
+    private FileConfiguration japaneseMessages;
+    private FileConfiguration englishMessages;
+    private ConfigEditor configEditor;
     private String language = "ja";
 
     public ConfigManager(EnhancedEnchantBookPlugin plugin) {
@@ -29,14 +32,14 @@ public class ConfigManager {
     public void loadConfigs() {
         java.util.List<ConfigFiles.Loaded> upgrades = new java.util.ArrayList<>();
         // Commit a complete, validated snapshot. Failed reloads preserve the current settings.
-        FileConfiguration nextConfig = loadYaml("config.yml", upgrades);
-        FileConfiguration nextEnchants = loadYaml("enchantments.yml", upgrades);
-        FileConfiguration nextLimits = loadYaml("vanilla_limits.yml", upgrades);
-        FileConfiguration nextLoot = loadYaml("loot.yml", upgrades);
+        YamlConfiguration nextConfig = loadYaml("config.yml", upgrades);
+        YamlConfiguration nextEnchants = loadYaml("enchantments.yml", upgrades);
+        YamlConfiguration nextLimits = loadYaml("vanilla_limits.yml", upgrades);
+        YamlConfiguration nextLoot = loadYaml("loot.yml", upgrades);
         String nextLanguage = nextConfig.getString("language", "ja");
-        FileConfiguration japanese = loadYaml("messages_ja.yml", upgrades);
-        FileConfiguration english = loadYaml("messages_en.yml", upgrades);
-        FileConfiguration nextMessages = nextLanguage.equals("en") ? english : japanese;
+        YamlConfiguration japanese = loadYaml("messages_ja.yml", upgrades);
+        YamlConfiguration english = loadYaml("messages_en.yml", upgrades);
+        FileConfiguration nextMessages = "en".equals(nextLanguage) ? english : japanese;
         // No files are changed until the complete snapshot has passed validation.
         try {
             for (var upgrade : upgrades) {
@@ -48,11 +51,20 @@ public class ConfigManager {
         enchantmentsConfig = nextEnchants;
         vanillaLimitsConfig = nextLimits;
         lootConfig = nextLoot;
+        japaneseMessages = japanese;
+        englishMessages = english;
         messagesConfig = nextMessages;
         language = nextLanguage;
+        configEditor = new ConfigEditor(
+                plugin.getDataFolder().toPath(),
+                nextConfig,
+                nextEnchants,
+                nextLimits,
+                nextLoot
+        );
     }
 
-    private FileConfiguration loadYaml(String fileName, java.util.List<ConfigFiles.Loaded> upgrades) {
+    private YamlConfiguration loadYaml(String fileName, java.util.List<ConfigFiles.Loaded> upgrades) {
         File file = new File(plugin.getDataFolder(), fileName);
         try {
             var loaded=ConfigFiles.read(plugin.getDataFolder().toPath(),fileName);
@@ -92,6 +104,26 @@ public class ConfigManager {
 
     public String getLanguage() {
         return language;
+    }
+
+    /** 言語設定の変更をメッセージ束へ即時反映する。 */
+    public void applyLanguage(String nextLanguage) {
+        if ("en".equalsIgnoreCase(nextLanguage)) {
+            this.language = "en";
+            if (this.englishMessages != null) {
+                this.messagesConfig = this.englishMessages;
+            }
+        } else {
+            this.language = "ja";
+            if (this.japaneseMessages != null) {
+                this.messagesConfig = this.japaneseMessages;
+            }
+        }
+    }
+
+    /** 設定エディタを取得する。 */
+    public ConfigEditor getConfigEditor() {
+        return configEditor;
     }
 
     public String getMessage(String key) {

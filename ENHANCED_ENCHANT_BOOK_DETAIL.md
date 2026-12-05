@@ -137,6 +137,7 @@ flowchart TD
 - `/eeb testkit [category]`: テスト用フル装備・ツール・エンチャント本を一括付与 (管理者用)
   - 引数: `all`, `mining`, `farming`, `forestry`, `combat`, `ranged`, `armor`, `books`
 - `/eeb datapack [status|reload]`: データパックの認識・有効化状態の確認と即時同期 (管理者用)
+- `/eeb admin config <edit|get|info|list|reset|diff|save>`: 4つのYAML設定（`config` / `enchantments` / `vanilla_limits` / `loot`）の一覧・詳細（現在値/既定値/説明）・一時編集 (`temp`)・ファイル保存 (`save`)・既定値リセット・差分確認 (管理者用・TAB補完対応)
 - `/eeb reload`: 全設定ファイルとデータパックを再読み込み (管理者用)
 
 ### 権限 (Permissions)

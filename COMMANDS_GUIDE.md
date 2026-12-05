@@ -25,9 +25,31 @@
 | `/eeb admin enchant <enchant> [level]` | 手持ち装備へ付与。プレイヤーのみ |
 | `/eeb admin testkit [category]` | 検証用キット。プレイヤーのみ |
 | `/eeb admin datapack <status|reload>` | 状態確認または再出力 |
-| `/eeb admin reload` | 設定再読込み |
+| `/eeb admin config <edit|get|info|list|reset|diff|save>` | 設定項目の閲覧・一時変更・ファイル保存・リセット |
+| `/eeb admin reload` | 設定再読込み（未保存の一時変更は破棄） |
 
 `/eeb` と `/eeb help` は、その実行者に許可された操作を一般向け・管理者向けの別枠で案内します。コンソールには実行できる操作だけを表示します。
+
+## `/eeb admin config` 詳細
+
+`config.yml` / `enchantments.yml` / `vanilla_limits.yml` / `loot.yml` の全項目をゲーム内およびコンソールから確認・変更できます。項目名・値（真偽値やTier、モード名等）・反映方法はいずれも TAB 補完に対応しています。
+
+| サブコマンド | 動作 |
+|---|---|
+| `/eeb admin config list [filter|page] [page]` | 設定一覧を表示。`config` / `enchantments` / `vanilla_limits` / `loot` やキーワード（例: `grappler`）で絞り込み可 |
+| `/eeb admin config get <key>` / `info <key>` | 項目の現在値・既定値・保存値・型・日本語/英語説明・反映タイミング（即時 / 要再起動）を表示 |
+| `/eeb admin config edit <key> <value> [temp|save]` | 設定値を検証付きで変更。第4引数省略時または `temp` はメモリ上の一時適用（再起動・`reload` で元に戻る）、`save` はバックアップを作成して該当YAMLへ保存（他の一時変更は巻き込まず指定キーのみ保存） |
+| `/eeb admin config reset <key> [temp|save]` | 指定項目を既定値へ戻す（省略時は `temp`） |
+| `/eeb admin config diff` | 既定値と異なる設定（`[変更]`）および未保存の一時変更（`[一時]`）を一覧表示 |
+| `/eeb admin config save [all|config|enchantments|vanilla_limits|loot]` | メモリ上の一時変更を検証してファイルへ一括保存 |
+
+### キーの指定形式とリスト編集
+- `config.<path>`: `config.yml`（例: `config.anvil.max-anvil-cost`, `config.language`）
+- `enchantments.<id>.<param>`: `enchantments.yml`（例: `enchantments.grappler.max-range`, `enchantments.flight.fly-speed`）
+- `vanilla_limits.<path>`: `vanilla_limits.yml`（例: `vanilla_limits.limits.sharpness`）
+- `loot.<path>`: `loot.yml`（例: `loot.chests.chance`, `loot.chests.tables`）
+- 文字列リスト項目（`loot.chests.tables` 等）は `+要素` で追加、`-要素` で削除、`[]` で空リスト化、カンマ区切りで全体置換できます。
+- 不正な型・範囲外の値・依存ルール違反（例: ホーミングの `lock-retain-cone-degrees < lock-cone-degrees`）は事前に拒否され、設定は破壊されません。
 
 ## 互換性と補完
 
