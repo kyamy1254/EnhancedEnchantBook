@@ -350,6 +350,11 @@ enchantments:
     target-upward-boost: 0.35
     gliding-max-multiplier: 0.5
     swimming-max-multiplier: 0.6
+    airborne-max-multiplier: 0.35
+    airborne-max-shots: 1
+    airborne-max-speed: 1.5
+    airborne-max-upward-speed: 0.65
+    self-recoil-cooldown-ticks: 15
     sound: true
     particle-effect: true
 

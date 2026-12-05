@@ -6,6 +6,8 @@ import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.UUID;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
@@ -41,5 +43,20 @@ class SuperchargeGaugeTest {
         assertNotNull(notice);
         assertEquals("チャージ完了！", PlainTextComponentSerializer.plainText().serialize(notice));
         assertEquals(NamedTextColor.GOLD, notice.color());
+    }
+
+    @Test
+    @DisplayName("チャージパーティクル判定は射手本人を常に除外し32ブロック以内の他プレイヤーのみ許可すること")
+    void chargeParticleExcludesShooterAndRespectsViewDistance() {
+        UUID shooter = UUID.randomUUID();
+        UUID nearby = UUID.randomUUID();
+        double limit = SuperchargeChargeController.CHARGE_PARTICLE_VIEW_DISTANCE_SQ;
+
+        assertFalse(SuperchargeChargeController.shouldReceiveChargeParticle(shooter, shooter, 0.0, limit));
+        assertTrue(SuperchargeChargeController.shouldReceiveChargeParticle(shooter, nearby, 100.0, limit));
+        assertTrue(SuperchargeChargeController.shouldReceiveChargeParticle(shooter, nearby, limit, limit));
+        assertFalse(SuperchargeChargeController.shouldReceiveChargeParticle(shooter, nearby, limit + 1.0, limit));
+        assertFalse(SuperchargeChargeController.shouldReceiveChargeParticle(shooter, nearby, Double.NaN, limit));
+        assertFalse(SuperchargeChargeController.shouldReceiveChargeParticle(shooter, null, 1.0, limit));
     }
 }

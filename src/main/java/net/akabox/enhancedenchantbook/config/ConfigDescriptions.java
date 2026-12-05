@@ -407,6 +407,26 @@ public final class ConfigDescriptions {
                     "[" + enchantLabel + "] 水中遊泳中の自機反動倍率上限。",
                     "[" + enchantLabel + "] Maximum recoil multiplier while swimming."
             );
+            case "airborne-max-multiplier" -> new LocalizedText(
+                    "[" + enchantLabel + "] 非滑空の空中射撃時の自機反動倍率上限。",
+                    "[" + enchantLabel + "] Maximum self-recoil multiplier while airborne (not gliding)."
+            );
+            case "airborne-max-shots" -> new LocalizedText(
+                    "[" + enchantLabel + "] 着地までに空中で反動推進を発動できる最大回数。",
+                    "[" + enchantLabel + "] Maximum airborne self-recoil activations allowed before landing."
+            );
+            case "airborne-max-speed" -> new LocalizedText(
+                    "[" + enchantLabel + "] 空中・滑空・水中での反動適用後の合成速度上限。",
+                    "[" + enchantLabel + "] Maximum 3D velocity cap after airborne/gliding/swimming self-recoil."
+            );
+            case "airborne-max-upward-speed" -> new LocalizedText(
+                    "[" + enchantLabel + "] 空中・滑空での反動適用後の上向き(Y)速度上限。",
+                    "[" + enchantLabel + "] Maximum upward (Y) velocity cap after airborne/gliding self-recoil."
+            );
+            case "self-recoil-cooldown-ticks" -> new LocalizedText(
+                    "[" + enchantLabel + "] 空中・滑空での自機反動推進の再発動クールダウン（tick）。",
+                    "[" + enchantLabel + "] Cooldown ticks between airborne/gliding self-recoil triggers."
+            );
             case "max-range" -> new LocalizedText(
                     "[" + enchantLabel + "] Lv1基準の最大射程（ブロック）。",
                     "[" + enchantLabel + "] Base maximum grapple range at Lv1 (blocks)."
@@ -582,8 +602,8 @@ public final class ConfigDescriptions {
                         "[" + enchantLabel + "] Maximum range multiplier at Lv." + lv + "."
                 );
                 case "speed-multiplier" -> new LocalizedText(
-                        "[" + enchantLabel + "] Lv." + lv + " の盾構え中移動速度回復倍率（4.0で通常歩行相当）。",
-                        "[" + enchantLabel + "] Shield blocking speed multiplier at Lv." + lv + " (4.0 ≈ normal speed)."
+                        "[" + enchantLabel + "] Lv." + lv + " の盾構え中速度ボーナス係数（use_effects係数 = 0.2 × (1 + 値)、4.0で1.0=通常歩行相当）。",
+                        "[" + enchantLabel + "] Shield blocking speed bonus at Lv." + lv + " (use_effects = 0.2 * (1 + val); 4.0 = 1.0 normal speed)."
                 );
                 case "max-blocks" -> new LocalizedText(
                         "[" + enchantLabel + "] Lv." + lv + " の1回あたり最大連鎖採掘ブロック数。",

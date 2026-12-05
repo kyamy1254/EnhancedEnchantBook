@@ -23,13 +23,16 @@ import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitTask;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/** スーパーチャージ付き弓の段階到達とフルチャージ完了を「チャージ完了！」表示・効果音・パーティクルで通知する。 */
+/** スーパーチャージ付き弓の段階到達とフルチャージ完了を「チャージ完了！」表示・効果音・他プレイヤー向けパーティクルで通知する。 */
 public final class SuperchargeChargeController implements Listener {
     private static final int MIN_DISPLAY_TICKS = 5;
+    static final double CHARGE_PARTICLE_VIEW_DISTANCE_SQ = 32.0 * 32.0;
 
     private final EnhancedEnchantBookPlugin plugin;
     private final Map<UUID, ChargeState> states = new HashMap<>();
@@ -61,6 +64,35 @@ public final class SuperchargeChargeController implements Listener {
     private boolean particlesEnabled() {
         return plugin.getConfigManager().getConfig().getBoolean("effects.particles", true)
                 && plugin.getConfigManager().getEnchantmentsConfig().getBoolean("enchantments.supercharge.particle-effect", true);
+    }
+
+    /** 射手本人を除外し、指定距離以内の他プレイヤーのみへチャージ演出パーティクルを送るか判定する。 */
+    static boolean shouldReceiveChargeParticle(UUID shooterId, UUID viewerId,
+                                               double distanceSquared, double maxDistanceSquared) {
+        if (shooterId == null || viewerId == null || shooterId.equals(viewerId)) {
+            return false;
+        }
+        return Double.isFinite(distanceSquared) && distanceSquared >= 0.0 && distanceSquared <= maxDistanceSquared;
+    }
+
+    private static void spawnChargeParticlesToOthers(Player shooter, Particle particle, int count,
+                                                     double spread, double speed) {
+        Location bodyLoc = shooter.getLocation().add(0.0, 1.0, 0.0);
+        UUID shooterId = shooter.getUniqueId();
+        List<Player> viewers = new ArrayList<>();
+        for (Player candidate : shooter.getWorld().getPlayers()) {
+            if (shouldReceiveChargeParticle(shooterId, candidate.getUniqueId(),
+                    candidate.getLocation().distanceSquared(bodyLoc), CHARGE_PARTICLE_VIEW_DISTANCE_SQ)) {
+                viewers.add(candidate);
+            }
+        }
+        if (!viewers.isEmpty()) {
+            shooter.getWorld().spawnParticle(
+                    particle, viewers, shooter,
+                    bodyLoc.getX(), bodyLoc.getY(), bodyLoc.getZ(),
+                    count, spread, spread, spread, speed, null
+            );
+        }
     }
 
     private void tick() {
@@ -107,8 +139,7 @@ public final class SuperchargeChargeController implements Listener {
                     }
                 }
                 if (particlesEnabled()) {
-                    Location front = player.getEyeLocation().add(player.getEyeLocation().getDirection().multiply(0.9));
-                    player.getWorld().spawnParticle(Particle.ENCHANTED_HIT, front, 8, 0.15, 0.15, 0.15, 0.05);
+                    spawnChargeParticlesToOthers(player, Particle.ENCHANTED_HIT, 8, 0.25, 0.05);
                 }
                 state.lastActiveLevel = activeLvl;
             }
@@ -122,8 +153,7 @@ public final class SuperchargeChargeController implements Listener {
                     }
                 }
                 if (particlesEnabled() && ticks % 3 == 0) {
-                    Location front = player.getEyeLocation().add(player.getEyeLocation().getDirection().multiply(0.8));
-                    player.getWorld().spawnParticle(Particle.END_ROD, front, 2, 0.12, 0.12, 0.12, 0.01);
+                    spawnChargeParticlesToOthers(player, Particle.END_ROD, 2, 0.22, 0.01);
                 }
             }
         }

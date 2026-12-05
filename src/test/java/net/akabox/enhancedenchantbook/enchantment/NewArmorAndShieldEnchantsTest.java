@@ -7,6 +7,7 @@ import net.akabox.enhancedenchantbook.enchantment.impl.combat.LightShieldEnchant
 import net.akabox.enhancedenchantbook.enchantment.impl.combat.ReflectionEnchant;
 import net.akabox.enhancedenchantbook.listener.EnchantEventListener;
 import net.akabox.enhancedenchantbook.listener.FlightController;
+import net.akabox.enhancedenchantbook.listener.LightShieldController;
 import org.bukkit.GameMode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -98,5 +99,24 @@ class NewArmorAndShieldEnchantsTest {
         assertEquals(2, EnchantEventListener.resolveMigratedReflectionLevel(2, 0, 3));
         assertEquals(3, EnchantEventListener.resolveMigratedReflectionLevel(2, 3, 3));
         assertEquals(3, EnchantEventListener.resolveMigratedReflectionLevel(5, 1, 3));
+    }
+
+    @Test
+    @DisplayName("軽量盾のuse_effects変換がLv1/2/3の速度係数と上限1.0・安全下限0.2を守り同期判定が正しいこと")
+    void lightShieldUseEffectsConversionAndSyncChecks() {
+        LightShieldEnchant lightShield = new LightShieldEnchant(null);
+        assertEquals(0.466f, lightShield.getUseSpeedMultiplier(1), 1e-3f);
+        assertEquals(0.734f, lightShield.getUseSpeedMultiplier(2), 1e-3f);
+        assertEquals(1.0f, lightShield.getUseSpeedMultiplier(3), 1e-6f);
+
+        assertEquals(1.0f, LightShieldEnchant.toUseSpeedMultiplier(10.0), 1e-6f);
+        assertEquals(0.2f, LightShieldEnchant.toUseSpeedMultiplier(0.0), 1e-6f);
+        assertEquals(0.2f, LightShieldEnchant.toUseSpeedMultiplier(-1.0), 1e-6f);
+        assertEquals(0.2f, LightShieldEnchant.toUseSpeedMultiplier(Double.NaN), 1e-6f);
+
+        assertTrue(LightShieldController.isUseEffectsSynced(1.0f, false, true, 1.0f));
+        assertFalse(LightShieldController.isUseEffectsSynced(0.734f, false, true, 1.0f));
+        assertFalse(LightShieldController.isUseEffectsSynced(1.0f, true, true, 1.0f));
+        assertFalse(LightShieldController.isUseEffectsSynced(1.0f, false, false, 1.0f));
     }
 }

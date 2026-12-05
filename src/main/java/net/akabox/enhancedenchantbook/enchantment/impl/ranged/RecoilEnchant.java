@@ -73,6 +73,139 @@ public class RecoilEnchant extends CustomEnchant {
                 .getDouble("enchantments.recoil.swimming-max-multiplier", 0.6);
     }
 
+    /** 非滑空の空中射撃時の最大反動倍率を返す（デフォルト0.35）。 */
+    public double getAirborneMaxMultiplier() {
+        if (plugin == null || plugin.getConfigManager() == null) return 0.35;
+        return plugin.getConfigManager().getEnchantmentsConfig()
+                .getDouble("enchantments.recoil.airborne-max-multiplier", 0.35);
+    }
+
+    /** 着地までに空中で反動推進を発動できる最大回数を返す（デフォルト1）。 */
+    public int getAirborneMaxShots() {
+        if (plugin == null || plugin.getConfigManager() == null) return 1;
+        return Math.max(0, plugin.getConfigManager().getEnchantmentsConfig()
+                .getInt("enchantments.recoil.airborne-max-shots", 1));
+    }
+
+    /** 空中・滑空・水中での反動適用後の合成速度上限を返す（デフォルト1.5）。 */
+    public double getAirborneMaxSpeed() {
+        if (plugin == null || plugin.getConfigManager() == null) return 1.5;
+        return plugin.getConfigManager().getEnchantmentsConfig()
+                .getDouble("enchantments.recoil.airborne-max-speed", 1.5);
+    }
+
+    /** 空中・滑空での反動適用後の上向き(Y)速度上限を返す（デフォルト0.65）。 */
+    public double getAirborneMaxUpwardSpeed() {
+        if (plugin == null || plugin.getConfigManager() == null) return 0.65;
+        return plugin.getConfigManager().getEnchantmentsConfig()
+                .getDouble("enchantments.recoil.airborne-max-upward-speed", 0.65);
+    }
+
+    /** 空中・滑空での自機反動推進の再発動クールダウン(tick)を返す（デフォルト15）。 */
+    public int getSelfRecoilCooldownTicks() {
+        if (plugin == null || plugin.getConfigManager() == null) return 15;
+        return Math.max(0, plugin.getConfigManager().getEnchantmentsConfig()
+                .getInt("enchantments.recoil.self-recoil-cooldown-ticks", 15));
+    }
+
+    /** 自機反動計算結果（適用後速度・更新後空中回数・発動有無）。 */
+    public record SelfRecoilResult(Vector velocity, int nextAirborneShots, boolean applied) {}
+
+    /**
+     * 射手の状態（地上／エリトラ滑空／水中／非滑空空中）および連続回数・クールダウン・速度上限を考慮して
+     * 自機反動ベクトルを純粋計算する。
+     */
+    public static SelfRecoilResult calculateSelfRecoil(
+            Vector currentVelocity,
+            Vector projectileVelocity,
+            double baseMultiplier,
+            boolean grounded,
+            boolean gliding,
+            boolean inWater,
+            int airborneShots,
+            int ticksSinceLastSelfRecoil,
+            double glidingMaxMultiplier,
+            double swimmingMaxMultiplier,
+            double airborneMaxMultiplier,
+            int airborneMaxShots,
+            double airborneMaxSpeed,
+            double airborneMaxUpwardSpeed,
+            int selfRecoilCooldownTicks
+    ) {
+        Vector safeCurrent = currentVelocity != null ? currentVelocity.clone() : new Vector(0, 0, 0);
+        if (!Double.isFinite(safeCurrent.getX()) || !Double.isFinite(safeCurrent.getY()) || !Double.isFinite(safeCurrent.getZ())) {
+            safeCurrent = new Vector(0, 0, 0);
+        }
+        int safeShots = Math.max(0, airborneShots);
+        if (projectileVelocity == null || projectileVelocity.lengthSquared() <= 1e-6 || !Double.isFinite(baseMultiplier) || baseMultiplier <= 0.01) {
+            return new SelfRecoilResult(safeCurrent, safeShots, false);
+        }
+
+        Vector recoilDir = projectileVelocity.clone().normalize().multiply(-1);
+
+        // 1. 地上（非滑空・非水中）: 回数リセットし通常倍率で反動適用（過大速度安全上限 2.5）
+        if (grounded && !gliding && !inWater) {
+            Vector next = safeCurrent.clone().add(recoilDir.multiply(baseMultiplier));
+            double groundCap = Math.max(2.5, safeCurrent.length());
+            if (next.length() > groundCap && next.lengthSquared() > 1e-9) {
+                next.normalize().multiply(groundCap);
+            }
+            return new SelfRecoilResult(next, 0, true);
+        }
+
+        // 2. エリトラ滑空: クールダウン・滑空上限・Y/3D速度上限を適用し、滑空解除回避を防ぐため空中回数も消費済みにする
+        if (gliding) {
+            if (ticksSinceLastSelfRecoil < selfRecoilCooldownTicks) {
+                return new SelfRecoilResult(safeCurrent, safeShots, false);
+            }
+            double mult = Math.min(baseMultiplier, glidingMaxMultiplier);
+            if (!Double.isFinite(mult) || mult <= 0.01) {
+                return new SelfRecoilResult(safeCurrent, safeShots, false);
+            }
+            Vector next = applyClampedAirRecoil(safeCurrent, recoilDir, mult, airborneMaxSpeed, airborneMaxUpwardSpeed);
+            int nextShots = Math.max(safeShots, Math.max(0, airborneMaxShots));
+            return new SelfRecoilResult(next, nextShots, true);
+        }
+
+        // 3. 水中（非滑空）: 空中回数リセット・水中上限・3D速度上限適用
+        if (inWater) {
+            double mult = Math.min(baseMultiplier, swimmingMaxMultiplier);
+            if (!Double.isFinite(mult) || mult <= 0.01) {
+                return new SelfRecoilResult(safeCurrent, 0, false);
+            }
+            Vector next = safeCurrent.clone().add(recoilDir.multiply(mult));
+            double waterCap = Math.max(safeCurrent.length(), airborneMaxSpeed);
+            if (next.length() > waterCap && next.lengthSquared() > 1e-9) {
+                next.normalize().multiply(waterCap);
+            }
+            return new SelfRecoilResult(next, 0, true);
+        }
+
+        // 4. 非滑空の空中: 回数上限・クールダウン・空中ナーフ倍率・Y/3D速度上限を適用
+        if (safeShots >= Math.max(0, airborneMaxShots) || ticksSinceLastSelfRecoil < selfRecoilCooldownTicks) {
+            return new SelfRecoilResult(safeCurrent, safeShots, false);
+        }
+        double mult = Math.min(baseMultiplier, airborneMaxMultiplier);
+        if (!Double.isFinite(mult) || mult <= 0.01) {
+            return new SelfRecoilResult(safeCurrent, safeShots, false);
+        }
+        Vector next = applyClampedAirRecoil(safeCurrent, recoilDir, mult, airborneMaxSpeed, airborneMaxUpwardSpeed);
+        return new SelfRecoilResult(next, safeShots + 1, true);
+    }
+
+    private static Vector applyClampedAirRecoil(Vector currentVelocity, Vector recoilDir, double multiplier,
+                                                double maxSpeed, double maxUpwardSpeed) {
+        Vector next = currentVelocity.clone().add(recoilDir.clone().multiply(multiplier));
+        if (Double.isFinite(maxUpwardSpeed) && next.getY() > maxUpwardSpeed && next.getY() > currentVelocity.getY()) {
+            next.setY(Math.max(currentVelocity.getY(), maxUpwardSpeed));
+        }
+        double cap = Math.max(currentVelocity.length(), Double.isFinite(maxSpeed) ? Math.max(0.01, maxSpeed) : 1.5);
+        if (next.length() > cap && next.lengthSquared() > 1e-9) {
+            next.normalize().multiply(cap);
+        }
+        return next;
+    }
+
     /**
      * スニーク射撃時に対象へ与える吹き飛ばし倍率を返す。
      * @return 対象吹き飛ばし倍率（デフォルト1.0）
