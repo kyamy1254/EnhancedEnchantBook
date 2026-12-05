@@ -34,6 +34,7 @@ public final class ConfigValidator {
                 if(key.endsWith("max-arrows")) {min=2;max=128;}
                 if(key.endsWith("shots-per-tick")) {min=1;max=8;}
                 if(key.endsWith("interval-ticks") && !key.endsWith("durability-interval-ticks")) {min=1;max=20;}
+                if(key.endsWith("durability-interval-ticks")) {min=1;max=12000;}
                 if(key.endsWith("durability-every-n-arrows")) {min=1;max=64;}
                 if (key.endsWith("max-level") || key.startsWith("limits.")) { min = 1; max = 255; }
                 if (key.endsWith("max-bookshelves")) max = 128;

@@ -106,6 +106,34 @@ public final class CrossbowAmmoStorage {
         return new BurstPlan(volleys, volleys * ammoPerVolley);
     }
 
+    /**
+     * 初弾1本を消費する優先スロット {@code reservedIndex} に最低1本を残しつつ、
+     * 他スロットから優先して {@code wantExtra} 本を消費する各スロット消費計画を算出する。
+     */
+    public static int[] planSlotConsumption(int[] amounts, int reservedIndex, int wantExtra) {
+        if (amounts == null) {
+            return new int[0];
+        }
+        int[] takes = new int[amounts.length];
+        int remaining = Math.max(0, wantExtra);
+        if (remaining == 0) {
+            return takes;
+        }
+        for (int i = 0; i < amounts.length && remaining > 0; i++) {
+            if (i == reservedIndex || amounts[i] <= 0) {
+                continue;
+            }
+            int take = Math.min(remaining, amounts[i]);
+            takes[i] = take;
+            remaining -= take;
+        }
+        if (remaining > 0 && reservedIndex >= 0 && reservedIndex < amounts.length) {
+            int availableInReserved = Math.max(0, amounts[reservedIndex] - 1);
+            takes[reservedIndex] = Math.min(remaining, availableInReserved);
+        }
+        return takes;
+    }
+
     /** バーストの先払い回数をアイテムメタに書き込む。 */
     public void writePrepaidBurst(ItemMeta meta, int volleys, String token, boolean paidWithAmmo) {
         if (meta == null) {

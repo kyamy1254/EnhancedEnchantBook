@@ -236,10 +236,14 @@ public final class FlightController implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onGameModeChange(PlayerGameModeChangeEvent event) {
+        Player player = event.getPlayer();
         if (event.getNewGameMode() == GameMode.CREATIVE || event.getNewGameMode() == GameMode.SPECTATOR) {
-            activeFlights.remove(event.getPlayer().getUniqueId());
+            FlightState state = activeFlights.remove(player.getUniqueId());
+            if (state != null) {
+                player.setFlySpeed(state.previousFlySpeed);
+            }
         } else {
-            disableManagedFlight(event.getPlayer(), false, System.currentTimeMillis());
+            disableManagedFlight(player, false, System.currentTimeMillis());
         }
     }
 
@@ -259,7 +263,13 @@ public final class FlightController implements Listener {
 
     @EventHandler
     public void onWorldChange(PlayerChangedWorldEvent event) {
-        disableManagedFlight(event.getPlayer(), false, System.currentTimeMillis());
+        Player player = event.getPlayer();
+        safeLandingProtections.remove(player.getUniqueId());
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (player.isOnline()) {
+                evaluatePlayer(player, getEnchant(), System.currentTimeMillis());
+            }
+        });
     }
 
     public void shutdown() {

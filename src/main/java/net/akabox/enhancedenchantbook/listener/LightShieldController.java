@@ -76,14 +76,17 @@ public final class LightShieldController implements Listener {
             return;
         }
         UUID uuid = player.getUniqueId();
+        double targetAmount = lightShield.getSpeedMultiplier(level);
+        AttributeModifier existing = speedAttr.getModifier(LIGHT_SHIELD_KEY);
         Integer current = activeLevels.get(uuid);
-        if (current != null && current == level && speedAttr.getModifier(LIGHT_SHIELD_KEY) != null) {
+        if (current != null && current == level && existing != null
+                && Math.abs(existing.getAmount() - targetAmount) < 1e-6) {
             return;
         }
         speedAttr.removeModifier(LIGHT_SHIELD_KEY);
         speedAttr.addModifier(new AttributeModifier(
                 LIGHT_SHIELD_KEY,
-                lightShield.getSpeedMultiplier(level),
+                targetAmount,
                 AttributeModifier.Operation.MULTIPLY_SCALAR_1
         ));
         activeLevels.put(uuid, level);
@@ -93,14 +96,16 @@ public final class LightShieldController implements Listener {
         if (player == null) {
             return;
         }
-        boolean tracked = activeLevels.remove(player.getUniqueId()) != null;
-        if (!tracked) {
-            return;
-        }
+        activeLevels.remove(player.getUniqueId());
         AttributeInstance speedAttr = player.getAttribute(Attribute.MOVEMENT_SPEED);
-        if (speedAttr != null) {
+        if (speedAttr != null && speedAttr.getModifier(LIGHT_SHIELD_KEY) != null) {
             speedAttr.removeModifier(LIGHT_SHIELD_KEY);
         }
+    }
+
+    @EventHandler
+    public void onJoin(org.bukkit.event.player.PlayerJoinEvent event) {
+        clear(event.getPlayer());
     }
 
     @EventHandler

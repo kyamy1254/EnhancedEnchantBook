@@ -115,6 +115,8 @@ class ConfigEditorTest {
                 editor.edit("vanilla_limits.limits.sharpness", "3.5", ConfigEditor.PersistenceMode.TEMP, "ja"));
         assertThrows(IllegalArgumentException.class, () ->
                 editor.edit("enchantments.homing_shot.lock-retain-cone-degrees", "5", ConfigEditor.PersistenceMode.TEMP, "ja"));
+        assertThrows(IllegalArgumentException.class, () ->
+                editor.edit("enchantments.flight.durability-interval-ticks", "0", ConfigEditor.PersistenceMode.TEMP, "ja"));
 
         assertEquals("ja", editor.inspect("config.language", "ja").orElseThrow().currentValue());
         assertEquals(10, ((Number) editor.inspect("vanilla_limits.limits.sharpness", "ja").orElseThrow().currentValue()).intValue());

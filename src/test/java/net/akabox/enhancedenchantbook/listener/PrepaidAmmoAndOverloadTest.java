@@ -70,4 +70,24 @@ class PrepaidAmmoAndOverloadTest {
         assertEquals(3, freeVolley.prepaidVolleys());
         assertEquals(0, freeVolley.extraAmmoToConsume());
     }
+
+    @Test
+    void slotConsumptionReservesPrimarySlotToPreventCrossbowAmmoMismatch() {
+        // オフハンド(idx=0): ARROW x1, 別スロット(idx=2): ARROW x10
+        // 10本先払いする場合、予約スロット0は1本残してスロット2から全10本消費すること
+        int[] amounts = {1, 0, 10};
+        int[] takes = CrossbowAmmoStorage.planSlotConsumption(amounts, 0, 10);
+        assertArrayEquals(new int[]{0, 0, 10}, takes);
+
+        // オフハンド(idx=0)のみに20本ある場合: 初弾1本を残して19本のみ消費すること
+        int[] singleStack = {20};
+        int[] singleTakes = CrossbowAmmoStorage.planSlotConsumption(singleStack, 0, 63);
+        assertArrayEquals(new int[]{19}, singleTakes);
+
+        // オフハンド(idx=0)に5本、スロット1(idx=1)に10本、wantExtra=12:
+        // スロット1から10本、予約スロット0から残りの2本（初弾1本は必ず残る）を消費すること
+        int[] split = {5, 10};
+        int[] splitTakes = CrossbowAmmoStorage.planSlotConsumption(split, 0, 12);
+        assertArrayEquals(new int[]{2, 10}, splitTakes);
+    }
 }

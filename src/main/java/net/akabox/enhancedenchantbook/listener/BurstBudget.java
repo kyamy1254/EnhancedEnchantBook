@@ -170,28 +170,52 @@ public final class BurstBudget {
     }
 
     /**
-     * プレイヤーの所持品から、必要なら初弾1本を残して指定数だけ一致弾薬を消費する。
+     * プレイヤーの所持品から指定数だけ一致弾薬を消費する。
      * @return 実際に消費できた本数
      */
     public static int consumeMatchingAmmo(PlayerInventory inventory, ItemStack ammoSample, int exactAmount) {
+        return consumeMatchingAmmoReservingSlot(inventory, ammoSample, exactAmount, -1);
+    }
+
+    /**
+     * プレイヤーの所持品から、バニラ初弾用の {@code reservedSlot} に最低1本を残した状態で
+     * 他スロットを優先して一致弾薬を {@code exactAmount} 本消費する。
+     * @return 実際に消費できた本数
+     */
+    public static int consumeMatchingAmmoReservingSlot(PlayerInventory inventory, ItemStack ammoSample,
+                                                       int exactAmount, int reservedSlot) {
         if (inventory == null || ammoSample == null || exactAmount <= 0) {
             return 0;
         }
-        int remaining = exactAmount;
-        int takenTotal = 0;
-        for (int slot : ammoSlotOrder()) {
+        int[] order = ammoSlotOrder();
+        int[] amounts = new int[order.length];
+        int reservedOrderIndex = -1;
+        for (int i = 0; i < order.length; i++) {
+            int slot = order[i];
+            if (slot == reservedSlot) {
+                reservedOrderIndex = i;
+            }
             ItemStack item = inventory.getItem(slot);
-            if (item == null || !item.isSimilar(ammoSample)) {
+            if (item != null && item.isSimilar(ammoSample)) {
+                amounts[i] = item.getAmount();
+            }
+        }
+        int[] takes = CrossbowAmmoStorage.planSlotConsumption(amounts, reservedOrderIndex, exactAmount);
+        int takenTotal = 0;
+        for (int i = 0; i < order.length; i++) {
+            int take = takes[i];
+            if (take <= 0) {
                 continue;
             }
-            int take = Math.min(remaining, item.getAmount());
-            remaining -= take;
-            takenTotal += take;
-            item.setAmount(item.getAmount() - take);
-            inventory.setItem(slot, item.getAmount() == 0 ? null : item);
-            if (remaining == 0) {
-                break;
+            int slot = order[i];
+            ItemStack item = inventory.getItem(slot);
+            if (item == null) {
+                continue;
             }
+            int actual = Math.min(take, item.getAmount());
+            item.setAmount(item.getAmount() - actual);
+            inventory.setItem(slot, item.getAmount() == 0 ? null : item);
+            takenTotal += actual;
         }
         return takenTotal;
     }
