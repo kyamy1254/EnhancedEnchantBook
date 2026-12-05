@@ -96,6 +96,8 @@ public class EnchantEventListener implements Listener {
     private final AimingController aiming;
     private final SuperchargeChargeController superchargeCharge;
     private final GrapplerController grappler;
+    private final LightShieldController lightShield;
+    private final FlightController flight;
     private final DeathDropCollector deathDrops;
     private final BlockDropCollector blockDrops;
     private final RapidFireworks rapidFireworks;
@@ -133,11 +135,20 @@ public class EnchantEventListener implements Listener {
     public void onHeldChange(PlayerItemHeldEvent event) {
         stopFelling(event.getPlayer());
         reloadRequests.keySet().removeIf(key->key.startsWith(event.getPlayer().getUniqueId()+":"+EquipmentSlot.HAND+":"));
+        migrateInventoryShields(event.getPlayer().getInventory());
     }
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onHandSwap(PlayerSwapHandItemsEvent event) {
         stopFelling(event.getPlayer());
         reloadRequests.keySet().removeIf(key->key.startsWith(event.getPlayer().getUniqueId()+":"));
+        migrateInventoryShields(event.getPlayer().getInventory());
+    }
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onInventoryOpen(org.bukkit.event.inventory.InventoryOpenEvent event) {
+        migrateInventoryShields(event.getInventory());
+        if (event.getPlayer() instanceof Player player) {
+            migrateInventoryShields(player.getInventory());
+        }
     }
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void observeEquipmentEffect(EntityPotionEffectEvent event) {
@@ -151,6 +162,7 @@ public class EnchantEventListener implements Listener {
     private static final NamespacedKey AGILITY_KEY = new NamespacedKey("enhancedenchantbook", "agility_speed");
     private static final NamespacedKey ANTIGRAVITY_KEY = new NamespacedKey("enhancedenchantbook", "antigravity_gravity");
     private static final NamespacedKey LEAPING_KEY = new NamespacedKey("enhancedenchantbook", "leaping_jump");
+    private static final NamespacedKey HEALTH_BOOST_KEY = new NamespacedKey("enhancedenchantbook", "health_boost_max_health");
 
     public EnchantEventListener(EnhancedEnchantBookPlugin plugin) {
         this.plugin = plugin;
@@ -163,6 +175,8 @@ public class EnchantEventListener implements Listener {
         this.aiming = new AimingController(plugin);
         this.superchargeCharge = new SuperchargeChargeController(plugin);
         this.grappler = new GrapplerController(plugin);
+        this.lightShield = new LightShieldController(plugin);
+        this.flight = new FlightController(plugin);
         this.deathDrops = new DeathDropCollector(plugin,player->queuePickupSound(player,player.getLocation()));
         this.rapidFireworks = new RapidFireworks(plugin);
         this.blockDrops = new BlockDropCollector(plugin,player->queuePickupSound(player,player.getLocation()));
@@ -379,10 +393,84 @@ public class EnchantEventListener implements Listener {
     // =========================================================================
     /** 盾ガード偏向向けに、飛来投擲物が防御者の正面（半角80度以内）から来ているか判定する。 */
     static boolean isFrontalProjectile(double defenderYawDegrees, Vector defenderPos, Vector projectilePos) {
+        return isFrontalProjectile(defenderYawDegrees, defenderPos, projectilePos, 80.0);
+    }
+
+    /** 盾ガード反射向けに、飛来投擲物が防御者の正面（指定半角以内）から来ているか判定する。 */
+    static boolean isFrontalProjectile(double defenderYawDegrees, Vector defenderPos, Vector projectilePos, double halfAngleDegrees) {
         double yaw = Math.toRadians(defenderYawDegrees);
         Vector facing = new Vector(-Math.sin(yaw), 0, Math.cos(yaw));
         Vector delta = projectilePos.clone().subtract(defenderPos).setY(0);
-        return delta.lengthSquared() <= 1e-8 || facing.dot(delta.normalize()) >= Math.cos(Math.toRadians(80));
+        return delta.lengthSquared() <= 1e-8 || facing.dot(delta.normalize()) >= Math.cos(Math.toRadians(halfAngleDegrees));
+    }
+
+    /** 盾移行時に適用する「反射」目標レベルを算出する。 */
+    public static int resolveMigratedReflectionLevel(int oldDeflectionLevel, int existingReflectionLevel, int maxReflectionLevel) {
+        if (oldDeflectionLevel <= 0) {
+            return existingReflectionLevel;
+        }
+        return Math.max(existingReflectionLevel, Math.min(maxReflectionLevel, oldDeflectionLevel));
+    }
+
+    /** 旧仕様で盾に付与されていた「偏向 (deflection)」を「反射 (reflection)」へ強制移行する。 */
+    public static boolean migrateShieldDeflection(ItemStack item, CustomEnchant deflection, CustomEnchant reflection) {
+        if (item == null || item.getType() != Material.SHIELD || deflection == null || reflection == null) {
+            return false;
+        }
+        int oldDeflectionLevel = deflection.getLevel(item);
+        if (oldDeflectionLevel <= 0) {
+            return false;
+        }
+        int existingReflection = reflection.getLevel(item);
+        int targetLevel = resolveMigratedReflectionLevel(oldDeflectionLevel, existingReflection, reflection.getMaxLevel());
+        deflection.removeFromItem(item);
+        if (targetLevel > existingReflection) {
+            reflection.applyToItem(item, targetLevel);
+        }
+        return true;
+    }
+
+    private void migrateInventoryShields(org.bukkit.inventory.Inventory inv) {
+        if (inv == null || plugin.getRegistry() == null) {
+            return;
+        }
+        CustomEnchant deflection = plugin.getRegistry().getEnchant("deflection");
+        CustomEnchant reflection = plugin.getRegistry().getEnchant("reflection");
+        if (deflection == null || reflection == null) {
+            return;
+        }
+        for (int i = 0; i < inv.getSize(); i++) {
+            ItemStack item = inv.getItem(i);
+            if (migrateShieldDeflection(item, deflection, reflection)) {
+                inv.setItem(i, item);
+            }
+        }
+    }
+
+    private void spawnDeflectedCounter(Player player, Projectile projectile, int cooldownTicks,
+                                       double damageCap, double speed, long lifetimeTicks) {
+        deflectionReady.put(player.getUniqueId(), Bukkit.getCurrentTick() + cooldownTicks);
+        Entity shooterEntity = projectile.getShooter() instanceof Entity s && s.isValid()
+                && s.getWorld().equals(player.getWorld()) ? s : null;
+        Vector shooterPosition = null;
+        if (shooterEntity != null) {
+            shooterPosition = (shooterEntity instanceof LivingEntity living
+                    ? living.getEyeLocation() : shooterEntity.getLocation()).toVector();
+        }
+        Vector dir = CounterDirection.aim(player.getEyeLocation().toVector(), shooterPosition,
+                projectile.getVelocity(), player.getEyeLocation().getDirection());
+
+        Projectile counter = DeflectionProjectiles.spawnCounter(plugin, player, projectile, dir, speed, damageCap, shooterEntity);
+        counterProjectiles.add(counter);
+        projectile.remove(); // 飛来投擲物を完全に消去（増殖防止）
+
+        playSound(player, player.getLocation(), Sound.ITEM_SHIELD_BLOCK, 1.0f, 1.5f);
+        spawnParticle(player.getWorld(), Particle.CRIT, player.getLocation().add(0, 1, 0), 15, 0.3, 0.3, 0.3, 0.1);
+
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            counterProjectiles.remove(counter);
+            if (counter.isValid()) counter.remove();
+        }, lifetimeTicks);
     }
 
     /**
@@ -414,58 +502,57 @@ public class EnchantEventListener implements Listener {
 
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
     public void onEntityDamage(EntityDamageByEntityEvent event) {
-        // 4.1 偏向 (deflection) - 飛び道具の完全無効化＆カウンター射出 (盾正面ガード時は確定反射＆耐久1消費)
+        // 4.1 反射 (reflection / 盾専用) & 偏向 (deflection / チェストプレート専用)
         if (event.getEntity() instanceof Player player && event.getDamager() instanceof Projectile projectile) {
-            ItemStack chest = player.getInventory().getChestplate();
-            DeflectionEnchant deflection = (DeflectionEnchant) plugin.getRegistry().getEnchant("deflection");
-            if (deflection != null && deflection.isEnabled()) {
-                int chestLvl = deflection.getLevel(chest);
+            if (!projectile.hasMetadata("eeb_counter_damage_cap")
+                    && deflectionReady.getOrDefault(player.getUniqueId(), Integer.MIN_VALUE) <= Bukkit.getCurrentTick()) {
+                DeflectionEnchant deflection = (DeflectionEnchant) plugin.getRegistry().getEnchant("deflection");
+                ReflectionEnchant reflection = (ReflectionEnchant) plugin.getRegistry().getEnchant("reflection");
+
                 boolean blockingWithShield = player.isHandRaised() && player.isBlocking()
                         && !player.hasCooldown(Material.SHIELD)
                         && player.getActiveItem().getType() == Material.SHIELD;
-                EquipmentSlot shieldHand = blockingWithShield ? player.getActiveItemHand() : null;
-                int shieldLvl = (blockingWithShield && isFrontalProjectile(
-                        player.getLocation().getYaw(),
-                        player.getLocation().toVector(),
-                        projectile.getLocation().toVector()))
-                        ? deflection.getLevel(player.getActiveItem())
-                        : 0;
-                boolean shieldDeflect = shieldLvl > 0;
-                int effectiveLvl = shieldDeflect ? Math.max(chestLvl, shieldLvl) : chestLvl;
-
-                if ((shieldDeflect || effectiveLvl > 0) && !projectile.hasMetadata("eeb_counter_damage_cap")
-                        && deflectionReady.getOrDefault(player.getUniqueId(), Integer.MIN_VALUE) <= Bukkit.getCurrentTick()
-                        && (shieldDeflect || ThreadLocalRandom.current().nextDouble() < deflection.getDeflectChance(effectiveLvl))) {
-                    deflectionReady.put(player.getUniqueId(), Bukkit.getCurrentTick() + settings().getInt("enchantments.deflection.cooldown-ticks", 20));
-                    event.setCancelled(true);
-                    if (shieldDeflect) {
-                        damageTool(player, shieldHand, 1);
+                if (blockingWithShield) {
+                    EquipmentSlot shieldHand = player.getActiveItemHand();
+                    ItemStack heldShield = shieldHand == EquipmentSlot.OFF_HAND
+                            ? player.getInventory().getItemInOffHand()
+                            : player.getInventory().getItemInMainHand();
+                    if (migrateShieldDeflection(heldShield, deflection, reflection)) {
+                        if (shieldHand == EquipmentSlot.OFF_HAND) {
+                            player.getInventory().setItemInOffHand(heldShield);
+                        } else {
+                            player.getInventory().setItemInMainHand(heldShield);
+                        }
                     }
-                    Entity shooterEntity = projectile.getShooter() instanceof Entity s && s.isValid()
-                            && s.getWorld().equals(player.getWorld()) ? s : null;
-                    Vector shooterPosition = null;
-                    if (shooterEntity != null) {
-                        shooterPosition = (shooterEntity instanceof LivingEntity living
-                                ? living.getEyeLocation() : shooterEntity.getLocation()).toVector();
+                    ItemStack activeShield = player.getActiveItem();
+                    migrateShieldDeflection(activeShield, deflection, reflection);
+                    int shieldLvl = (reflection != null && reflection.isEnabled()
+                            && isFrontalProjectile(player.getLocation().getYaw(), player.getLocation().toVector(),
+                            projectile.getLocation().toVector(), reflection.getGuardHalfAngle()))
+                            ? Math.max(reflection.getLevel(heldShield), reflection.getLevel(activeShield))
+                            : 0;
+                    if (shieldLvl > 0) {
+                        event.setCancelled(true);
+                        damageTool(player, shieldHand, reflection.getDurabilityCost());
+                        spawnDeflectedCounter(player, projectile, reflection.getCooldownTicks(),
+                                reflection.getCounterDamageCap(shieldLvl), reflection.getCounterArrowSpeed(),
+                                reflection.getCounterArrowLifetimeTicks());
+                        return;
                     }
-                    Vector dir = CounterDirection.aim(player.getEyeLocation().toVector(), shooterPosition,
-                            projectile.getVelocity(), player.getEyeLocation().getDirection());
+                }
 
-                    double damageCap = settings().getDouble("enchantments.deflection.counter-damage-cap-lv" + Math.min(3, effectiveLvl), 3 + Math.min(3, effectiveLvl));
-                    double speed = settings().getDouble("enchantments.deflection.counter-arrow-speed", 3);
-
-                    Projectile counter = DeflectionProjectiles.spawnCounter(plugin, player, projectile, dir, speed, damageCap, shooterEntity);
-                    counterProjectiles.add(counter);
-                    projectile.remove(); // 飛来投擲物を完全に消去（増殖防止）
-
-                    playSound(player, player.getLocation(), Sound.ITEM_SHIELD_BLOCK, 1.0f, 1.5f);
-                    spawnParticle(player.getWorld(), Particle.CRIT, player.getLocation().add(0, 1, 0), 15, 0.3, 0.3, 0.3, 0.1);
-
-                    Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                        counterProjectiles.remove(counter);
-                        if (counter.isValid()) counter.remove();
-                    }, settings().getLong("enchantments.deflection.counter-arrow-lifetime-ticks", 200));
-                    return;
+                ItemStack chest = player.getInventory().getChestplate();
+                if (deflection != null && deflection.isEnabled()) {
+                    int chestLvl = deflection.getLevel(chest);
+                    if (chestLvl > 0 && ThreadLocalRandom.current().nextDouble() < deflection.getDeflectChance(chestLvl)) {
+                        event.setCancelled(true);
+                        double damageCap = settings().getDouble("enchantments.deflection.counter-damage-cap-lv" + Math.min(3, chestLvl), 3 + Math.min(3, chestLvl));
+                        double speed = settings().getDouble("enchantments.deflection.counter-arrow-speed", 3);
+                        long lifetime = settings().getLong("enchantments.deflection.counter-arrow-lifetime-ticks", 200);
+                        int cooldown = settings().getInt("enchantments.deflection.cooldown-ticks", 20);
+                        spawnDeflectedCounter(player, projectile, cooldown, damageCap, speed, lifetime);
+                        return;
+                    }
                 }
             }
         }
@@ -994,6 +1081,7 @@ public class EnchantEventListener implements Listener {
     // =========================================================================
     @EventHandler
     public void onPlayerJoin(PlayerJoinEvent event) {
+        migrateInventoryShields(event.getPlayer().getInventory());
         updatePlayerModifiers(event.getPlayer());
     }
 
@@ -1174,6 +1262,29 @@ public class EnchantEventListener implements Listener {
                     Math.sqrt(settings().getDouble("enchantments.leaping.height-multiplier-lv"+Math.min(2,level),level==1?1.5:2))-1,
                     AttributeModifier.Operation.MULTIPLY_SCALAR_1));
         }
+
+        // 体力増強 (health_boost) - 値変化時のみ更新し毎秒リセットによる回復切り捨てを防ぐ
+        HealthBoostEnchant healthBoost = (HealthBoostEnchant) plugin.getRegistry().getEnchant("health_boost");
+        AttributeInstance maxHealthAttr = player.getAttribute(Attribute.MAX_HEALTH);
+        if (maxHealthAttr != null) {
+            ItemStack chest = player.getInventory().getChestplate();
+            int hbLvl = (healthBoost != null && healthBoost.isEnabled() && healthBoost.canEnchantItem(chest))
+                    ? healthBoost.getLevel(chest) : 0;
+            double desiredBonus = hbLvl > 0 ? healthBoost.getHealthBonus(hbLvl) : 0.0;
+            AttributeModifier existing = maxHealthAttr.getModifier(HEALTH_BOOST_KEY);
+            if (desiredBonus > 0.0) {
+                if (existing == null || Math.abs(existing.getAmount() - desiredBonus) > 1e-6) {
+                    maxHealthAttr.removeModifier(HEALTH_BOOST_KEY);
+                    maxHealthAttr.addModifier(new AttributeModifier(HEALTH_BOOST_KEY, desiredBonus, AttributeModifier.Operation.ADD_NUMBER));
+                }
+            } else if (existing != null) {
+                maxHealthAttr.removeModifier(HEALTH_BOOST_KEY);
+                double clampedMax = maxHealthAttr.getValue();
+                if (!player.isDead() && player.getHealth() > clampedMax) {
+                    player.setHealth(clampedMax);
+                }
+            }
+        }
     }
 
     private void removePlayerModifiers(Player player) {
@@ -1184,6 +1295,15 @@ public class EnchantEventListener implements Listener {
         if (gravAttr != null) gravAttr.removeModifier(ANTIGRAVITY_KEY);
         AttributeInstance jump=player.getAttribute(Attribute.JUMP_STRENGTH);
         if(jump!=null) jump.removeModifier(LEAPING_KEY);
+
+        AttributeInstance maxHealthAttr = player.getAttribute(Attribute.MAX_HEALTH);
+        if (maxHealthAttr != null && maxHealthAttr.getModifier(HEALTH_BOOST_KEY) != null) {
+            maxHealthAttr.removeModifier(HEALTH_BOOST_KEY);
+            double clampedMax = maxHealthAttr.getValue();
+            if (!player.isDead() && player.getHealth() > clampedMax) {
+                player.setHealth(clampedMax);
+            }
+        }
     }
 
     public void shutdown() {
@@ -1204,6 +1324,8 @@ public class EnchantEventListener implements Listener {
         aiming.shutdown();
         superchargeCharge.shutdown();
         grappler.shutdown();
+        lightShield.shutdown();
+        flight.shutdown();
         deathDrops.shutdown();
         blockDrops.flush();
         rapidFireworks.shutdown();

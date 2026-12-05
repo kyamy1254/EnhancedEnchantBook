@@ -3,7 +3,7 @@ version: '${project.version}'
 main: net.akabox.enhancedenchantbook.EnhancedEnchantBookPlugin
 api-version: '26.1.2'
 author: kyamy
-description: Minecraft 26.1.2 / 26.2 強化・追加エンチャント本プラグイン (31種カスタムエンチャント)
+description: Minecraft 26.1.2 / 26.2 強化・追加エンチャント本プラグイン (35種カスタムエンチャント)
 softdepend: [PlaceholderAPI]
 
 commands:

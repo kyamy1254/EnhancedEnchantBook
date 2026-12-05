@@ -130,7 +130,6 @@ public class DatapackExporter {
         writeItemTag("mowing_tools", "#minecraft:hoes");
         writeItemTag("swords_and_axes", "#minecraft:swords", "#minecraft:axes");
         writeItemTag("shields", "minecraft:shield");
-        writeItemTag("chestplates_and_shields", "#minecraft:chest_armor", "minecraft:shield");
         writeItemTag("soulbound_equipment", java.util.Arrays.stream(Material.values())
                 .filter(SoulboundEnchant::isEquipment)
                 .map(material -> "minecraft:" + material.name().toLowerCase(Locale.ROOT))
@@ -266,8 +265,8 @@ public class DatapackExporter {
         sb.append("give @s diamond_axe[enchantments={\"enhancedenchantbook:lumberjack\":1,\"enhancedenchantbook:telepathy\":1}] 1\n");
         sb.append("give @s diamond_hoe[enchantments={\"enhancedenchantbook:wide_harvesting\":1,\"enhancedenchantbook:auto_plant\":1,\"enhancedenchantbook:wide_mowing\":1,\"enhancedenchantbook:wide_plowing\":1}] 1\n");
         sb.append("give @s netherite_sword[enchantments={\"enhancedenchantbook:bloodsucking\":3,\"enhancedenchantbook:executioner\":2,\"enhancedenchantbook:telepathy\":1,\"enhancedenchantbook:experience_boost\":3}] 1\n");
-        sb.append("give @s shield[enchantments={\"enhancedenchantbook:shield_of_thorn\":3,\"enhancedenchantbook:deflection\":3}] 1\n");
-        sb.append("give @s netherite_chestplate[enchantments={\"enhancedenchantbook:deflection\":3,\"enhancedenchantbook:anti_venom\":1,\"enhancedenchantbook:soulbound\":1}] 1\n");
+        sb.append("give @s shield[enchantments={\"enhancedenchantbook:shield_of_thorn\":3,\"enhancedenchantbook:reflection\":3,\"enhancedenchantbook:light_shield\":3}] 1\n");
+        sb.append("give @s netherite_chestplate[enchantments={\"enhancedenchantbook:deflection\":3,\"enhancedenchantbook:anti_venom\":1,\"enhancedenchantbook:soulbound\":1,\"enhancedenchantbook:health_boost\":5}] 1\n");
         for(var weapon:TestKitLayout.ranged()) {
             var levels=new java.util.TreeMap<String,Integer>();
             weapon.custom().forEach((id,level)->levels.put("enhancedenchantbook:"+id,Math.min(level,
@@ -287,14 +286,14 @@ public class DatapackExporter {
         }
         sb.append("give @s netherite_helmet[enchantments={\"enhancedenchantbook:night_vision\":1}] 1\n");
         sb.append("give @s netherite_leggings 1\n");
-        sb.append("give @s netherite_boots[enchantments={\"enhancedenchantbook:agility\":2,\"enhancedenchantbook:leaping\":2,\"enhancedenchantbook:antigravity\":1}] 1\n");
+        sb.append("give @s netherite_boots[enchantments={\"enhancedenchantbook:agility\":2,\"enhancedenchantbook:leaping\":2,\"enhancedenchantbook:antigravity\":1,\"enhancedenchantbook:flight\":1}] 1\n");
         sb.append("give @s arrow 64\n");
         sb.append("give @s spectral_arrow 16\n");
         sb.append("give @s tipped_arrow[potion_contents={potion:\"minecraft:healing\"}] 16\n");
         sb.append("give @s firework_rocket[fireworks={flight_duration:1,explosions:[{shape:\"large_ball\",colors:[I;16711680,16753920],has_trail:true}]}] 32\n\n");
 
-        // 全31種のエンチャント本
-        sb.append("# 全31種カスタムエンチャント本\n");
+        // 全35種のエンチャント本
+        sb.append("# 全35種カスタムエンチャント本\n");
         for (CustomEnchant enchant : enchants) {
             sb.append("give @s enchanted_book[stored_enchantments={\"enhancedenchantbook:")
                     .append(enchant.getId()).append("\":")

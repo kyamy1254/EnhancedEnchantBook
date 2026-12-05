@@ -54,8 +54,12 @@ public final class EnchantmentMetadata {
                 "適用対象: 剣, 斧", "Applicable: Sword, Axe");
         register(map, "shield_of_thorn", EnchantmentCategory.COMBAT, "#enhancedenchantbook:shields",
                 "適用対象: 盾", "Applicable: Shield");
-        register(map, "deflection", EnchantmentCategory.COMBAT, "#enhancedenchantbook:chestplates_and_shields",
-                "適用対象: チェストプレート, 盾", "Applicable: Chestplate, Shield");
+        register(map, "deflection", EnchantmentCategory.COMBAT, "#minecraft:chest_armor",
+                "適用対象: チェストプレート", "Applicable: Chestplate");
+        register(map, "reflection", EnchantmentCategory.COMBAT, "#enhancedenchantbook:shields",
+                "適用対象: 盾", "Applicable: Shield");
+        register(map, "light_shield", EnchantmentCategory.COMBAT, "#enhancedenchantbook:shields",
+                "適用対象: 盾", "Applicable: Shield");
         register(map, "soulbound", EnchantmentCategory.COMBAT, "#enhancedenchantbook:soulbound_equipment",
                 "適用対象: 道具・武器・防具（盾・エリトラ含む）", "Applicable: Tools, Weapons and Armor (including Shields and Elytra)");
         register(map, "executioner", EnchantmentCategory.COMBAT, "#enhancedenchantbook:swords_and_axes",
@@ -98,6 +102,10 @@ public final class EnchantmentMetadata {
                 "適用対象: チェストプレート", "Applicable: Chestplate");
         register(map, "night_vision", EnchantmentCategory.ARMOR, "#minecraft:head_armor",
                 "適用対象: ヘルメット", "Applicable: Helmet");
+        register(map, "flight", EnchantmentCategory.ARMOR, "#minecraft:foot_armor",
+                "適用対象: ブーツ", "Applicable: Boots");
+        register(map, "health_boost", EnchantmentCategory.ARMOR, "#minecraft:chest_armor",
+                "適用対象: チェストプレート", "Applicable: Chestplate");
 
         ENTRIES = Collections.unmodifiableMap(map);
     }

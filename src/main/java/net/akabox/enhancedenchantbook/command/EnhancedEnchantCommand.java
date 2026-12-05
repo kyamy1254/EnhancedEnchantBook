@@ -287,13 +287,15 @@ public class EnhancedEnchantCommand implements CommandExecutor, TabCompleter, io
 
             ItemStack shield = new ItemStack(Material.SHIELD);
             applyEnchantSafely(shield, "shield_of_thorn", 3);
-            applyEnchantSafely(shield, "deflection", 3);
+            applyEnchantSafely(shield, "reflection", 3);
+            applyEnchantSafely(shield, "light_shield", 3);
             items.add(shield);
 
             ItemStack chest = new ItemStack(Material.NETHERITE_CHESTPLATE);
             applyEnchantSafely(chest, "deflection", 3);
             applyEnchantSafely(chest, "anti_venom", 1);
             applyEnchantSafely(chest, "soulbound", 1);
+            applyEnchantSafely(chest, "health_boost", 5);
             items.add(chest);
         }
 
@@ -329,6 +331,7 @@ public class EnhancedEnchantCommand implements CommandExecutor, TabCompleter, io
             ItemStack chest = new ItemStack(Material.NETHERITE_CHESTPLATE);
             applyEnchantSafely(chest, "deflection", 3);
             applyEnchantSafely(chest, "anti_venom", 1);
+            applyEnchantSafely(chest, "health_boost", 5);
             items.add(chest);
 
             ItemStack legs = new ItemStack(Material.NETHERITE_LEGGINGS);
@@ -338,6 +341,7 @@ public class EnhancedEnchantCommand implements CommandExecutor, TabCompleter, io
             applyEnchantSafely(boots, "agility", 2);
             applyEnchantSafely(boots, "leaping", 2);
             applyEnchantSafely(boots, "antigravity", 1);
+            applyEnchantSafely(boots, "flight", 1);
             items.add(boots);
         }
 

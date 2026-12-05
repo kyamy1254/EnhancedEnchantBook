@@ -36,7 +36,7 @@ class DatapackIntegrityTest {
         assertEquals("EnhancedEnchantBook/enhanced_enchantments", exporter.getDatapackPackName());
         assertTrue(exporter.getDatapackDir().toPath().startsWith(data));
         Path definitions = exporter.getDatapackDir().toPath().resolve("data/enhancedenchantbook/enchantment");
-        try (var paths = Files.list(definitions)) { assertEquals(31, paths.count()); }
+        try (var paths = Files.list(definitions)) { assertEquals(35, paths.count()); }
         assertFalse(Files.exists(exporter.getDatapackDir().toPath().resolve("data/rppacks/enchantment")));
         try (var paths = Files.walk(exporter.getDatapackDir().toPath())) {
             for (Path path : paths.filter(p -> p.toString().endsWith(".json")).toList()) {
@@ -72,7 +72,7 @@ class DatapackIntegrityTest {
         try(var paths=Files.walk(exporter.getDatapackDir().toPath().resolve("data"))) {
             var definitions=paths.filter(p->p.toString().contains("enchantment") && p.getFileName().toString().endsWith(".json")
                     && !p.toString().contains("tags")).toList();
-            assertEquals(31,definitions.size());
+            assertEquals(35,definitions.size());
             assertTrue(definitions.stream().allMatch(p->p.getParent().getParent().getFileName().toString().equals("enhancedenchantbook")));
         }
     }
@@ -96,7 +96,7 @@ class DatapackIntegrityTest {
         var exporter = exporter(new YamlConfiguration(), enchants);
         exporter.exportDatapack();
         var tag = json(exporter, "data/minecraft/tags/enchantment/in_enchanting_table.json").getAsJsonArray("values");
-        assertEquals(29, tag.size());
+        assertEquals(33, tag.size());
         assertFalse(tag.toString().contains("agility"));
         assertFalse(tag.toString().contains("soulbound"));
         assertNotNull(json(exporter, "data/enhancedenchantbook/enchantment/agility.json"));
@@ -147,7 +147,11 @@ class DatapackIntegrityTest {
         assertEquals("#enhancedenchantbook:ranged_weapons", json(exporter, "data/enhancedenchantbook/enchantment/burst.json").get("supported_items").getAsString());
         assertEquals("#minecraft:enchantable/bow", json(exporter, "data/enhancedenchantbook/enchantment/supercharge.json").get("supported_items").getAsString());
         assertEquals("#minecraft:enchantable/crossbow", json(exporter, "data/enhancedenchantbook/enchantment/grappler.json").get("supported_items").getAsString());
-        assertEquals("#enhancedenchantbook:chestplates_and_shields", json(exporter, "data/enhancedenchantbook/enchantment/deflection.json").get("supported_items").getAsString());
+        assertEquals("#minecraft:chest_armor", json(exporter, "data/enhancedenchantbook/enchantment/deflection.json").get("supported_items").getAsString());
+        assertEquals("#enhancedenchantbook:shields", json(exporter, "data/enhancedenchantbook/enchantment/reflection.json").get("supported_items").getAsString());
+        assertEquals("#enhancedenchantbook:shields", json(exporter, "data/enhancedenchantbook/enchantment/light_shield.json").get("supported_items").getAsString());
+        assertEquals("#minecraft:foot_armor", json(exporter, "data/enhancedenchantbook/enchantment/flight.json").get("supported_items").getAsString());
+        assertEquals("#minecraft:chest_armor", json(exporter, "data/enhancedenchantbook/enchantment/health_boost.json").get("supported_items").getAsString());
         var mowingItems=json(exporter,"data/enhancedenchantbook/tags/item/mowing_tools.json").getAsJsonArray("values");
         assertEquals(1,mowingItems.size());assertEquals("#minecraft:hoes",mowingItems.get(0).getAsString());
         assertEquals("#enhancedenchantbook:leaping_armor", json(exporter, "data/enhancedenchantbook/enchantment/leaping.json").get("supported_items").getAsString());

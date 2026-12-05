@@ -93,22 +93,33 @@ public class ItemApplicabilityTest {
     }
 
     @Test
-    @DisplayName("偏向 (deflection) & 毒耐性 (anti_venom): 適合性検証")
+    @DisplayName("偏向 (deflection)・毒耐性 (anti_venom)・体力増強 (health_boost) & 盾専用 (reflection, light_shield): 適合性検証")
     public void testChestplateEnchantsApplicability() {
         DeflectionEnchant deflection = new DeflectionEnchant(null);
         AntiVenomEnchant antiVenom = new AntiVenomEnchant(null);
+        HealthBoostEnchant healthBoost = new HealthBoostEnchant(null);
+        ReflectionEnchant reflection = new ReflectionEnchant(null);
+        LightShieldEnchant lightShield = new LightShieldEnchant(null);
 
         Material chest = Material.DIAMOND_CHESTPLATE;
         assertTrue(deflection.canEnchantMaterial(chest));
         assertTrue(antiVenom.canEnchantMaterial(chest));
+        assertTrue(healthBoost.canEnchantMaterial(chest));
 
-        // 偏向は盾にも付与可能、毒耐性は盾不可
-        assertTrue(deflection.canEnchantMaterial(Material.SHIELD));
+        // 偏向はチェストプレート専用に分離され盾不可、反射・軽量盾は盾専用
+        assertFalse(deflection.canEnchantMaterial(Material.SHIELD));
         assertFalse(antiVenom.canEnchantMaterial(Material.SHIELD));
+        assertFalse(healthBoost.canEnchantMaterial(Material.SHIELD));
+
+        assertTrue(reflection.canEnchantMaterial(Material.SHIELD));
+        assertFalse(reflection.canEnchantMaterial(chest));
+        assertTrue(lightShield.canEnchantMaterial(Material.SHIELD));
+        assertFalse(lightShield.canEnchantMaterial(chest));
 
         Material boots = Material.DIAMOND_BOOTS;
         assertFalse(deflection.canEnchantMaterial(boots));
         assertFalse(antiVenom.canEnchantMaterial(boots));
+        assertFalse(healthBoost.canEnchantMaterial(boots));
     }
 
     @Test
@@ -157,18 +168,22 @@ public class ItemApplicabilityTest {
     }
 
     @Test
-    @DisplayName("俊足 (agility) & 反重力 (antigravity): ブーツのみ許可")
+    @DisplayName("俊足 (agility) & 反重力 (antigravity) & 飛行 (flight): ブーツのみ許可")
     public void testBootsEnchantsApplicability() {
         AgilityEnchant agility = new AgilityEnchant(null);
         AntigravityEnchant antigravity = new AntigravityEnchant(null);
+        FlightEnchant flight = new FlightEnchant(null);
 
         Material boots = Material.NETHERITE_BOOTS;
         assertTrue(agility.canEnchantMaterial(boots));
         assertTrue(antigravity.canEnchantMaterial(boots));
+        assertTrue(flight.canEnchantMaterial(boots));
 
         Material leggings = Material.NETHERITE_LEGGINGS;
         assertFalse(agility.canEnchantMaterial(leggings));
         assertFalse(antigravity.canEnchantMaterial(leggings));
+        assertFalse(flight.canEnchantMaterial(leggings));
+        assertFalse(flight.canEnchantMaterial(Material.DIAMOND_CHESTPLATE));
     }
 
     @Test

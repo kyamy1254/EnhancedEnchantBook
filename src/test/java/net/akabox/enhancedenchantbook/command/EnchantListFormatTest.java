@@ -36,6 +36,8 @@ class EnchantListFormatTest {
                 new BloodsuckingEnchant(null),
                 new ShieldOfThornEnchant(null),
                 new DeflectionEnchant(null),
+                new ReflectionEnchant(null),
+                new LightShieldEnchant(null),
                 new SoulboundEnchant(null),
                 new ExecutionerEnchant(null),
                 new AutoShotEnchant(null),
@@ -54,15 +56,17 @@ class EnchantListFormatTest {
                 new LeapingEnchant(null),
                 new AntigravityEnchant(null),
                 new AntiVenomEnchant(null),
-                new NightVisionEnchant(null)
+                new NightVisionEnchant(null),
+                new FlightEnchant(null),
+                new HealthBoostEnchant(null)
         );
     }
 
     @Test
-    @DisplayName("全30種のエンチャントが日英両方で適用対象と効果説明を含む2行に整形されること")
+    @DisplayName("全35種のエンチャントが日英両方で適用対象と効果説明を含む2行に整形されること")
     void formatsAllEnchantmentsWithTargetAndDescription() {
         List<CustomEnchant> enchants = allEnchants();
-        assertEquals(31, enchants.size());
+        assertEquals(35, enchants.size());
 
         for (CustomEnchant enchant : enchants) {
             for (String lang : List.of("ja", "en")) {
@@ -109,6 +113,10 @@ class EnchantListFormatTest {
         assertTrue(EnchantmentMenuGUI.matchesCategory("recoil", EnchantmentMenuGUI.Category.RANGED));
         assertTrue(EnchantmentMenuGUI.matchesCategory("levitation_arrow", EnchantmentMenuGUI.Category.RANGED));
         assertTrue(EnchantmentMenuGUI.matchesCategory("grappler", EnchantmentMenuGUI.Category.RANGED));
+        assertTrue(EnchantmentMenuGUI.matchesCategory("reflection", EnchantmentMenuGUI.Category.COMBAT));
+        assertTrue(EnchantmentMenuGUI.matchesCategory("light_shield", EnchantmentMenuGUI.Category.COMBAT));
+        assertTrue(EnchantmentMenuGUI.matchesCategory("flight", EnchantmentMenuGUI.Category.ARMOR));
+        assertTrue(EnchantmentMenuGUI.matchesCategory("health_boost", EnchantmentMenuGUI.Category.ARMOR));
     }
 
     @Test
@@ -120,28 +128,35 @@ class EnchantListFormatTest {
         List<String> page1 = EnhancedEnchantCommand.buildEnchantListLines(all, null, "ja");
         assertNotNull(page1);
         assertEquals(17, page1.size());
-        assertTrue(page1.getLast().contains("1") && page1.getLast().contains("4"));
+        assertTrue(page1.getLast().contains("1") && page1.getLast().contains("5"));
 
-        // 4ページ目（31 - 24 = 7種×2行 + フッター = 15行）＆範囲外ページのクランプ
-        List<String> page4 = EnhancedEnchantCommand.buildEnchantListLines(all, "4", "ja");
+        // 5ページ目（35 - 32 = 3種×2行 + フッター = 7行）＆範囲外ページのクランプ
+        List<String> page5 = EnhancedEnchantCommand.buildEnchantListLines(all, "5", "ja");
         List<String> page99 = EnhancedEnchantCommand.buildEnchantListLines(all, "99", "ja");
-        assertEquals(15, page4.size());
-        assertEquals(page4, page99);
+        assertEquals(7, page5.size());
+        assertEquals(page5, page99);
 
-        // "all" 指定時は全31種×2行 = 62行
+        // "all" 指定時は全35種×2行 = 70行
         List<String> full = EnhancedEnchantCommand.buildEnchantListLines(all, "all", "en");
         assertNotNull(full);
-        assertEquals(62, full.size());
+        assertEquals(70, full.size());
 
-        // カテゴリ絞り込み ("combat": 5種×2行 + フッター = 11行, "ranged": 12種×2行 + フッター = 25行)
+        // カテゴリ絞り込み ("combat": 7種×2行 + フッター = 15行, "ranged": 12種×2行 + フッター = 25行, "armor": 7種×2行 + フッター = 15行)
         List<String> combat = EnhancedEnchantCommand.buildEnchantListLines(all, "combat", "ja");
-        assertEquals(11, combat.size());
+        assertEquals(15, combat.size());
         assertTrue(combat.stream().anyMatch(l -> l.contains("(executioner)")));
+        assertTrue(combat.stream().anyMatch(l -> l.contains("(reflection)")));
+        assertTrue(combat.stream().anyMatch(l -> l.contains("(light_shield)")));
 
         List<String> ranged = EnhancedEnchantCommand.buildEnchantListLines(all, "ranged", "en");
         assertEquals(25, ranged.size());
         assertTrue(ranged.stream().anyMatch(l -> l.contains("(supercharge)")));
         assertTrue(ranged.stream().anyMatch(l -> l.contains("(grappler)")));
+
+        List<String> armor = EnhancedEnchantCommand.buildEnchantListLines(all, "armor", "ja");
+        assertEquals(15, armor.size());
+        assertTrue(armor.stream().anyMatch(l -> l.contains("(flight)")));
+        assertTrue(armor.stream().anyMatch(l -> l.contains("(health_boost)")));
 
         // 不正引数時は null（usage 表示用）
         assertNull(EnhancedEnchantCommand.buildEnchantListLines(all, "unknown", "ja"));
@@ -155,7 +170,7 @@ class EnchantListFormatTest {
                 java.util.Map::of,
                 List::of
         );
-        assertTrue(suggestions.containsAll(List.of("all", "mining", "farming", "combat", "ranged", "armor", "1", "2", "3", "4")));
+        assertTrue(suggestions.containsAll(List.of("all", "mining", "farming", "combat", "ranged", "armor", "1", "2", "3", "4", "5")));
     }
 
     @Test

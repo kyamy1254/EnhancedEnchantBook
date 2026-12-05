@@ -49,6 +49,8 @@ public class EnchantmentRegistry {
         register(new BloodsuckingEnchant(plugin));
         register(new ShieldOfThornEnchant(plugin));
         register(new DeflectionEnchant(plugin));
+        register(new ReflectionEnchant(plugin));
+        register(new LightShieldEnchant(plugin));
         register(new SoulboundEnchant(plugin));
         register(new ExecutionerEnchant(plugin));
 
@@ -72,6 +74,8 @@ public class EnchantmentRegistry {
         register(new AntigravityEnchant(plugin));
         register(new AntiVenomEnchant(plugin));
         register(new NightVisionEnchant(plugin));
+        register(new FlightEnchant(plugin));
+        register(new HealthBoostEnchant(plugin));
 
         if (plugin != null) {
             plugin.getLogger().info("Registered " + enchantsById.size() + " custom enchantments.");

@@ -6,30 +6,32 @@ import net.akabox.enhancedenchantbook.enchantment.EnchantmentTier;
 import org.bukkit.Material;
 
 /**
- * 偏向 (deflection): チェストプレートまたは盾装備時、飛来する飛び道具を無効化し相手へ撃ち返す
- * 盾に付与されている場合は、レベルに関わらず確定（100%）で跳ね返す。
+ * 偏向 (deflection): チェストプレート装備時、飛来する飛び道具を無効化し相手へ撃ち返す
  */
 public class DeflectionEnchant extends CustomEnchant {
 
     public DeflectionEnchant(EnhancedEnchantBookPlugin plugin) {
         super(plugin, "deflection", "偏向", "Deflection",
-                "チェストプレートまたは盾装備時、飛来する矢や弾幕を無効化し相手へ反射する。盾で正面ガード中はレベルに関わらず確定（100%）で跳ね返す。",
-                "Deflects incoming projectiles back at the shooter. Guarantees 100% deflection while blocking incoming frontal projectiles with an enchanted shield.",
+                "チェストプレート装備時、飛来する矢や弾幕を確率（10% / 20% / 30%）で無効化し相手へ反射します。",
+                "Chance (10% / 20% / 30%) to deflect incoming projectiles back at the shooter while wearing an enchanted chestplate.",
                 3, EnchantmentTier.EPIC);
     }
 
     @Override
     public boolean canEnchantMaterial(Material material) {
-        if (material == null) return false;
-        String name = material.name();
-        return name.endsWith("_CHESTPLATE") || material == Material.SHIELD;
+        return material != null && material.name().endsWith("_CHESTPLATE");
     }
 
     public double getDeflectChance(int level) {
-        return switch (level) {
-            case 1 -> plugin.getConfigManager().getEnchantmentsConfig().getDouble("enchantments.deflection.chance-lv1", 0.10);
-            case 2 -> plugin.getConfigManager().getEnchantmentsConfig().getDouble("enchantments.deflection.chance-lv2", 0.20);
-            default -> plugin.getConfigManager().getEnchantmentsConfig().getDouble("enchantments.deflection.chance-lv3", 0.30);
+        int clamped = Math.max(1, Math.min(3, level));
+        double fallback = switch (clamped) {
+            case 1 -> 0.10;
+            case 2 -> 0.20;
+            default -> 0.30;
         };
+        if (plugin == null || plugin.getConfigManager() == null || plugin.getConfigManager().getEnchantmentsConfig() == null) {
+            return fallback;
+        }
+        return plugin.getConfigManager().getEnchantmentsConfig().getDouble("enchantments.deflection.chance-lv" + clamped, fallback);
     }
 }

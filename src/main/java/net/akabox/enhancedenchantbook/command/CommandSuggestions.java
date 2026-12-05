@@ -35,7 +35,7 @@ public final class CommandSuggestions {
         if (index==1 && entry.name().equals("give")) return matching(visiblePlayers.get(),prefix);
         if (index==1 && entry.name().equals("list")) {
             List<String> choices=new ArrayList<>(CommandPolicy.LIST_CATEGORIES);
-            choices.addAll(List.of("1","2","3","4"));
+            choices.addAll(List.of("1","2","3","4","5"));
             return matching(choices,prefix);
         }
         if (index==1 && entry.name().equals("testkit")) return matching(CommandPolicy.CATEGORIES,prefix);

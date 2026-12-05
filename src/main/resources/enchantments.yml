@@ -370,3 +370,45 @@ enchantments:
     gliding-max-speed: 1.8
     sound: true
     particle-effect: true
+
+  reflection:
+    enabled: true
+    name: "反射"
+    max-level: 3
+    tier: EPIC
+    cooldown-ticks: 20
+    counter-arrow-speed: 3.0
+    counter-arrow-lifetime-ticks: 200
+    counter-damage-cap-lv1: 4.0
+    counter-damage-cap-lv2: 5.0
+    counter-damage-cap-lv3: 6.0
+    durability-cost: 1
+    guard-half-angle: 80
+
+  light_shield:
+    enabled: true
+    name: "軽量盾"
+    max-level: 3
+    tier: RARE
+    speed-multiplier-lv1: 1.33
+    speed-multiplier-lv2: 2.67
+    speed-multiplier-lv3: 4.0
+
+  flight:
+    enabled: true
+    name: "飛行"
+    max-level: 1
+    tier: MYTHIC
+    fly-speed: 0.075
+    durability-interval-ticks: 100
+    durability-cost: 1
+    exhaustion-per-interval: 0.15
+    tool-protection: true
+    particle-effect: true
+
+  health_boost:
+    enabled: true
+    name: "体力増強"
+    max-level: 5
+    tier: EPIC
+    health-per-level: 4.0
