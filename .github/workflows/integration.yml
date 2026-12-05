@@ -1,0 +1,37 @@
+name: Real server integration
+on:
+  workflow_dispatch:
+    inputs:
+      accept_eula:
+        description: 'I accept the Minecraft EULA (https://aka.ms/MinecraftEULA) for these test servers'
+        required: true
+        type: boolean
+        default: false
+jobs:
+  server:
+    if: ${{ inputs.accept_eula }}
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [paper-26.1.2, paper-26.2, purpur-26.1.2, purpur-26.2]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: mvn -B verify
+      - run: mvn -B -f integration/harness/pom.xml package
+      - run: python integration/run.py --case '${{ matrix.case }}' --accept-eula
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: logs-${{ matrix.case }}
+          path: |
+            integration/runs/*/run-*.log
+            integration/runs/results.json

@@ -1,0 +1,60 @@
+balance-version: 1
+# ==============================================================================
+# EnhancedEnchantBook - ワールド統合設定 (loot.yml)
+# ==============================================================================
+
+# ダンジョン・構造物チェスト生成への本混入設定
+chests:
+  enabled: true
+  chance: 0.05
+  max-books-per-chest: 1
+  tables:
+    - "minecraft:chests/simple_dungeon"
+    - "minecraft:chests/abandoned_mineshaft"
+    - "minecraft:chests/stronghold_library"
+    - "minecraft:chests/desert_pyramid"
+    - "minecraft:chests/jungle_temple"
+    - "minecraft:chests/end_city_treasure"
+    - "minecraft:chests/ancient_city"
+    - "minecraft:chests/bastion_treasure"
+    - "minecraft:chests/woodland_mansion"
+    - "minecraft:chests/trial_chambers/reward"
+
+# 釣り (Fishing) への本混入設定
+fishing:
+  enabled: true
+  treasure-chance: 0.03
+
+# 村人 (Villager) 司書取引設定
+villagers:
+  ignore-discounts: true
+  price-per-level: 6
+  tier-base-price:
+    COMMON: 32
+    UNCOMMON: 40
+    RARE: 48
+    EPIC: 56
+    LEGENDARY: 64
+    MYTHIC: 64
+  tier-max-uses:
+    COMMON: 6
+    UNCOMMON: 4
+    RARE: 2
+    EPIC: 1
+    LEGENDARY: 1
+    MYTHIC: 1
+  enabled: true
+  librarian-master-chance: 0.05
+
+# モブ討伐ドロップ設定
+mob-drops:
+  enabled: false
+  boss-drop-chance: 0.15
+  monster-drop-chance: 0.002
+
+
+# Successful custom/overlevel-book rewards: high levels are geometric, not uniform.
+books:
+  overlevel-chance: 0.20
+  max-extra-levels: 1
+  level-up-chance: 0.25

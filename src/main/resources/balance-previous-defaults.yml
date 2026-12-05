@@ -1,0 +1,39 @@
+enchantments:
+  enchantments:
+    experience_boost:
+      multiplier-per-level: 0.5
+    shield_of_thorn:
+      damage-multiplier-per-level: 0.5
+      base-damage-multiplier: 0.5
+    deflection:
+      chance-lv1: 0.16
+      chance-lv2: 0.32
+      chance-lv3: 0.50
+    auto_shot:
+      cooldown-ms: 1000
+    agility:
+      speed-bonus-lv1: 0.05
+      speed-bonus-lv2: 0.10
+    anti_venom:
+      debuff-reduction: 0.80
+      magic-damage-reduction: 0.75
+vanilla_limits:
+  limits:
+    protection: 10
+    depth_strider: 5
+    efficiency: 10
+    unbreaking: 10
+    quick_charge: 5
+    density: 10
+    breach: 6
+loot:
+  chests:
+    chance: 0.25
+    max-books-per-chest: 2
+  fishing:
+    treasure-chance: 0.15
+  villagers:
+    librarian-master-chance: 0.35
+  mob-drops:
+    boss-drop-chance: 0.50
+    monster-drop-chance: 0.015

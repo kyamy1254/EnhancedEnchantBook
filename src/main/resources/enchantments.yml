@@ -1,0 +1,449 @@
+balance-version: 1
+# 設定更新の適用済み版。通常は変更不要です。
+settings-version: 4
+
+# ==============================================================================
+# EnhancedEnchantBook - カスタムエンチャント設定 (enchantments.yml)
+# ==============================================================================
+# 全26種類のカスタムエンチャントの有効化、最大レベル、パラメータ設定です。
+
+enchantments:
+  # ----------------------------------------------------------------------------
+  # 採掘・採取系 (Mining & Gathering)
+  # ----------------------------------------------------------------------------
+  wide_mining:
+    enabled: true
+    name: "採掘範囲"
+    max-level: 1
+    tier: RARE
+    durability-cost: 12
+    tool-protection: true
+
+  vein_mining:
+    enabled: true
+    name: "鉱脈採掘"
+    max-level: 3
+    tier: RARE
+    activation-mode: ALWAYS # ALWAYS, SNEAK, NOT_SNEAK
+    max-blocks-lv1: 16
+    max-blocks-lv2: 32
+    max-blocks-lv3: 64
+    include-ancient-debris: true
+    consume-durability: true
+    tool-protection: true
+    particle-effect: true
+    scan-tick-limit-ms: 1
+    destroy-tick-limit-ms: 3
+
+  smelting_touch:
+    enabled: true
+    name: "自動精錬"
+    max-level: 1
+    tier: UNCOMMON
+    sound: true
+
+  telepathy:
+    enabled: true
+    name: "自動回収"
+    max-level: 1
+    tier: RARE
+    sound: true
+
+  experience_boost:
+    enabled: true
+    name: "叡智"
+    max-level: 3
+    tier: UNCOMMON
+    multiplier-per-level: 0.1
+
+  # ----------------------------------------------------------------------------
+  # 林業系 (Forestry)
+  # ----------------------------------------------------------------------------
+  lumberjack:
+    enabled: true
+    name: "一括伐採"
+    max-level: 1
+    tier: RARE
+    require-axe: true
+    # 自然の葉がない原木建築を一括破壊しない。巨大キノコは対応する傘で判定。
+    require-natural-tree: true
+    max-logs: 250
+    consume-durability: true
+    particle-effect: true
+    tool-protection: true
+    activation-mode: ALWAYS # ALWAYS, SNEAK, NOT_SNEAK
+    scan-tick-limit-ms: 1
+    destroy-tick-limit-ms: 3
+    message-cooldown-ms: 1000
+
+  # ----------------------------------------------------------------------------
+  # 農業・栽培系 (Agriculture & Farming)
+  # ----------------------------------------------------------------------------
+  wide_harvesting:
+    enabled: true
+    name: "収穫範囲"
+    max-level: 1
+    tier: UNCOMMON
+    durability-cost: 9
+
+  auto_plant:
+    enabled: true
+    name: "種蒔き効率"
+    max-level: 1
+    tier: UNCOMMON
+
+  wide_mowing:
+    enabled: true
+    name: "草刈特効"
+    max-level: 1
+    tier: COMMON
+    radius-xz: 3
+    radius-y: 1
+
+  wide_plowing:
+    enabled: true
+    name: "耕起範囲"
+    max-level: 1
+    tier: COMMON
+    radius: 1
+
+  # ----------------------------------------------------------------------------
+  # 近接戦闘・防御系 (Combat & Defense)
+  # ----------------------------------------------------------------------------
+  bloodsucking:
+    max-heal-lv1: 2.0
+    max-heal-lv2: 3.0
+    max-heal-lv3: 4.0
+    pvp-max-heal-lv1: 2.0
+    pvp-max-heal-lv2: 3.0
+    pvp-max-heal-lv3: 4.0
+    enabled: true
+    name: "吸血"
+    max-level: 3
+    tier: EPIC
+    heal-ratio-per-level: 0.05 # Lv1: 5%, Lv2: 10%, Lv3: 15%
+
+  shield_of_thorn:
+    pvp-reflect-cap: 4.0
+    pve-reflect-cap: 8.0
+    guard-half-angle: 80.0
+    parry-window-ticks: 8
+    parry-cooldown-ticks: 30
+    parry-incoming-cap-lv1: 8.0
+    parry-incoming-cap-lv2: 6.0
+    parry-incoming-cap-lv3: 4.0
+    parry-reflect-ratio-lv1: 0.75
+    parry-reflect-ratio-lv2: 1.0
+    parry-reflect-ratio-lv3: 1.25
+    parry-pvp-cap-lv1: 6.0
+    parry-pvp-cap-lv2: 8.0
+    parry-pvp-cap-lv3: 10.0
+    parry-pve-cap-lv1: 8.0
+    parry-pve-cap-lv2: 12.0
+    parry-pve-cap-lv3: 16.0
+    enabled: true
+    name: "棘の盾"
+    max-level: 3
+    tier: RARE
+    damage-multiplier-per-level: 0.25
+    base-damage-multiplier: 0.0
+
+  deflection:
+    cooldown-ticks: 20
+    counter-damage-cap-lv1: 4.0
+    counter-damage-cap-lv2: 5.0
+    counter-damage-cap-lv3: 6.0
+    enabled: true
+    name: "偏向"
+    max-level: 3
+    tier: EPIC
+    chance-lv1: 0.1
+    chance-lv2: 0.2
+    chance-lv3: 0.3
+    counter-arrow-speed: 3.0
+    counter-arrow-lifetime-ticks: 200 # 10 seconds, including arrows embedded in blocks
+
+  soulbound:
+    enabled: true
+    name: "魂の誓約"
+    max-level: 1
+    tier: LEGENDARY
+    consume-on-death: false # 死亡時にエンチャントを消費するか (false = 永続保持)
+
+  # ----------------------------------------------------------------------------
+  # 遠隔射撃系 (Ranged Combat)
+  # ----------------------------------------------------------------------------
+  auto_shot:
+    enabled: true
+    name: "自動装填"
+    max-level: 3
+    tier: UNCOMMON
+    # 基準時間。Lv1=1倍、Lv2=0.75倍、Lv3=0.5倍。標準400/300/200ms。
+    cooldown-ms: 400
+
+  burst:
+    minimum-volley-interval-ticks: 10 # 追加連射の開始間隔。元の発射・自動装填は止めません。
+    pve-damage-multiplier: 0.35
+    pvp-damage-multiplier: 0.3
+    extra-ammo-per-volley: 1
+    extra-durability-per-volley: 1
+    enabled: true
+    name: "バースト"
+    max-level: 3
+    tier: EPIC
+    spread: 5.0
+    delay-ticks: 2
+
+  bomb_shot:
+    enabled: true
+    name: "ボムショット"
+    max-level: 1
+    tier: EPIC
+    power: 2.0
+    break-blocks: false
+
+  poison_shot:
+    enabled: true
+    name: "ポイズンショット"
+    max-level: 2
+    tier: UNCOMMON
+
+  frozen_shot:
+    enabled: true
+    name: "フローズンショット"
+    max-level: 2
+    tier: UNCOMMON
+
+  harpoon_shot:
+    enabled: true
+    name: "ハープーンショット"
+    max-level: 1
+    tier: RARE
+    speed: 3.0
+
+  # ----------------------------------------------------------------------------
+  # 防具・特殊能力系 (Armor & Mobility)
+  # ----------------------------------------------------------------------------
+  agility:
+    enabled: true
+    name: "俊足"
+    max-level: 2
+    tier: UNCOMMON
+    speed-bonus-lv1: 0.01
+    speed-bonus-lv2: 0.02
+
+  leaping:
+    enabled: true
+    height-multiplier-lv1: 1.5
+    height-multiplier-lv2: 2.0
+    name: "跳躍"
+    max-level: 2
+    tier: UNCOMMON
+
+  antigravity:
+    enabled: true
+    name: "反重力"
+    max-level: 1
+    tier: EPIC
+    gravity-value: 0.025
+
+  anti_venom:
+    enabled: true
+    name: "毒耐性"
+    max-level: 1
+    tier: RARE
+    debuff-reduction: 0.6
+    magic-damage-reduction: 0.5
+    heal-penalty: 0.10 # 回復ポーション効果10%減少
+    regen-duration-penalty: 0.25 # 再生時間25%短縮
+
+  night_vision:
+    enabled: true
+    name: "暗視"
+    max-level: 1
+    tier: UNCOMMON
+
+
+  trajectory_view:
+    enabled: true
+    name: "弾道予測"
+    max-level: 1
+    tier: "RARE"
+    preview-ticks: 5
+    preview-steps: 24
+    preview-range: 32
+    preview-min-distance: 4.0
+    preview-particle: HAPPY_VILLAGER # 骨粉成長。END_ROD / ELECTRIC_SPARK も可
+    preview-point-spacing: 0.75 # 線の点間隔、0.25〜4ブロック
+    preview-max-points: 64 # 1回の予測線の上限、1〜128点
+    impact-radius: 0.28 # 着弾の輪の半径、0.05〜2ブロック
+
+  homing_shot:
+    enabled: true
+    name: "ホーミング弾"
+    max-level: 3
+    tier: "EPIC"
+    lock-range: 64 # 捕捉・捕捉維持の距離（ブロック）
+    lock-cone-degrees: 12
+    lock-retain-cone-degrees: 27
+    lock-stage-ticks: 10
+    dragon-target-part: HEAD # HEAD（頭）/ BODY（胴体）の実当たり判定へ誘導
+    tracking-range: 64 # 矢から追尾先の部位までの距離。総飛距離ではない
+    tracking-lifetime-ticks: 100 # 20tick = 1秒
+    turn-degrees-per-tick-lv1: 3.0
+    turn-degrees-per-tick-lv2: 6.0
+    turn-degrees-per-tick-lv3: 9.0
+    damage-multiplier: 0.75
+    sound: true
+    charge-gauge: true
+    charge-gauge-style: SUBTITLE # SUBTITLE（三灯）/ BOSS_BAR（従来のバー）
+    charge-gauge-symbol: "_" # 1〜4文字、3つ並べる記号
+    charge-gauge-inactive-color: DARK_GRAY
+    charge-gauge-active-color: RED
+    charge-gauge-complete-color: GREEN # 色名または "#RRGGBB"
+    charge-gauge-display-ticks: 6 # サブタイトルの残存時間、4〜100tick
+
+
+  executioner:
+    enabled: true
+    name: "追い打ち"
+    max-level: 2
+    tier: EPIC
+    threshold-lv1: 0.30
+    threshold-lv2: 0.40
+    multiplier-lv1: 1.3
+    multiplier-lv2: 1.5
+    sound: true
+    particle-effect: true
+
+  supercharge:
+    enabled: true
+    name: "スーパーチャージ"
+    max-level: 3
+    tier: EPIC
+    extra-ticks-lv1: 20
+    extra-ticks-lv2: 40
+    extra-ticks-lv3: 60
+    velocity-multiplier-lv1: 1.5
+    velocity-multiplier-lv2: 2.0
+    velocity-multiplier-lv3: 2.5
+    gravity-reduction-lv1: 0.4
+    gravity-reduction-lv2: 0.7
+    gravity-reduction-lv3: 0.9
+    durability-extra-lv1: 1
+    durability-extra-lv2: 2
+    durability-extra-lv3: 3
+    shield-bypass-lv3: true
+    sound: true
+    particle-effect: true
+
+  recoil:
+    enabled: true
+    name: "反動"
+    max-level: 3
+    tier: EPIC
+    force-multiplier-lv1: 1.2
+    force-multiplier-lv2: 1.8
+    force-multiplier-lv3: 2.5
+    sneak-multiplier: 0.5 # 旧仕様互換用（現在はスニーク時に相手吹き飛ばしへ変更）
+    target-knockback-multiplier: 1.0
+    target-upward-boost: 0.35
+    gliding-max-multiplier: 0.5
+    swimming-max-multiplier: 0.6
+    sound: true
+    particle-effect: true
+
+  levitation_arrow:
+    enabled: true
+    name: "浮遊弾"
+    max-level: 2
+    tier: EPIC
+    levitation-amplifier-lv1: 0
+    levitation-amplifier-lv2: 1
+    levitation-duration-ticks-lv1: 60
+    levitation-duration-ticks-lv2: 100
+    sound: true
+    particle-effect: true
+
+  grappler:
+    enabled: true
+    name: "グラップラー"
+    max-level: 3
+    tier: EPIC
+    max-range: 30.0
+    range-multiplier-lv1: 1.0
+    range-multiplier-lv2: 2.0
+    range-multiplier-lv3: 3.0
+    arrow-speed: 10.0
+    cooldown-ticks: 5
+    failure-cooldown-ticks: 10
+    fall-damage-protection-seconds: 15
+    durability-cost: 4
+    tool-protection: true
+    pull-base-speed: 3.0
+    pull-distance-factor: 0.2
+    pull-max-distance-speed: 5.0
+    gliding-max-speed: 1.8
+    sound: true
+    particle-effect: true
+
+  reflection:
+    enabled: true
+    name: "反射"
+    max-level: 3
+    tier: EPIC
+    cooldown-ticks: 20
+    counter-arrow-speed: 3.0
+    counter-arrow-lifetime-ticks: 200
+    counter-damage-cap-lv1: 4.0
+    counter-damage-cap-lv2: 5.0
+    counter-damage-cap-lv3: 6.0
+    durability-cost: 1
+    guard-half-angle: 80
+
+  light_shield:
+    enabled: true
+    name: "軽量盾"
+    max-level: 3
+    tier: RARE
+    speed-multiplier-lv1: 1.33
+    speed-multiplier-lv2: 2.67
+    speed-multiplier-lv3: 4.0
+
+  flight:
+    enabled: true
+    name: "飛行"
+    max-level: 1
+    tier: MYTHIC
+    fly-speed: 0.075
+    durability-interval-ticks: 100
+    durability-cost: 1
+    exhaustion-per-interval: 0.15
+    tool-protection: true
+    particle-effect: true
+
+  health_boost:
+    enabled: true
+    name: "体力増強"
+    max-level: 5
+    tier: EPIC
+    health-per-level: 4.0
+
+  overload:
+    enabled: true
+    name: "オーバーロード"
+    max-level: 1
+    tier: MYTHIC
+    extra-charge-seconds: 3.75 # 通常1.25秒に加算（合計5.0秒、要再起動）
+    max-arrows: 64
+    shots-per-tick: 2
+    interval-ticks: 1
+    spread: 6.5
+    arrow-speed: 3.15
+    pve-damage-multiplier: 0.30
+    pvp-damage-multiplier: 0.20
+    durability-every-n-arrows: 4
+    arrow-lifetime-ticks: 80
+    tool-protection: true
+    sound: true
+    particle-effect: true

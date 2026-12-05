@@ -1,0 +1,27 @@
+name: EnhancedEnchantBook
+version: '${project.version}'
+main: net.akabox.enhancedenchantbook.EnhancedEnchantBookPlugin
+api-version: '26.1.2'
+author: kyamy
+description: Minecraft 26.1.2 / 26.2 強化・追加エンチャント本プラグイン (35種カスタムエンチャント)
+softdepend: [PlaceholderAPI]
+
+commands:
+  enhancedenchantbook:
+    description: EnhancedEnchantBook メインコマンド
+    aliases: [eeb, enchantbook]
+    permission: enhancedenchantbook.use
+
+permissions:
+  enhancedenchantbook.use:
+    description: EEB基本コマンドの利用権限
+    default: true
+  enhancedenchantbook.admin:
+    description: EEB管理者権限 (give, reload等)
+    default: op
+  enhancedenchantbook.gui:
+    description: EEBカタログGUIの利用権限
+    default: true
+  enhancedenchantbook.extract:
+    description: EEBエンチャント抽出機能の利用権限
+    default: true

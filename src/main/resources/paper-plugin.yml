@@ -1,0 +1,22 @@
+name: EnhancedEnchantBook
+version: '${project.version}'
+main: net.akabox.enhancedenchantbook.EnhancedEnchantBookPlugin
+bootstrapper: net.akabox.enhancedenchantbook.datapack.EnhancedEnchantBootstrap
+api-version: '26.1.2'
+author: kyamy
+description: 強化・追加エンチャント本プラグイン
+dependencies:
+  server:
+    PlaceholderAPI:
+      load: BEFORE
+      required: false
+      join-classpath: true
+permissions:
+  enhancedenchantbook.use:
+    default: true
+  enhancedenchantbook.admin:
+    default: op
+  enhancedenchantbook.gui:
+    default: true
+  enhancedenchantbook.extract:
+    default: true
