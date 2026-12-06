@@ -110,6 +110,8 @@ public final class EnchantmentMetadata {
                 "適用対象: ブーツ", "Applicable: Boots");
         register(map, "health_boost", EnchantmentCategory.ARMOR, "#minecraft:chest_armor",
                 "適用対象: チェストプレート", "Applicable: Chestplate");
+        register(map, "acrobatics", EnchantmentCategory.ARMOR, "#minecraft:foot_armor",
+                "適用対象: ブーツ", "Applicable: Boots");
 
         ENTRIES = Collections.unmodifiableMap(map);
     }

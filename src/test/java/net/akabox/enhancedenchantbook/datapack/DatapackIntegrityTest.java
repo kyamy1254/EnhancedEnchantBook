@@ -36,7 +36,7 @@ class DatapackIntegrityTest {
         assertEquals("EnhancedEnchantBook/enhanced_enchantments", exporter.getDatapackPackName());
         assertTrue(exporter.getDatapackDir().toPath().startsWith(data));
         Path definitions = exporter.getDatapackDir().toPath().resolve("data/enhancedenchantbook/enchantment");
-        try (var paths = Files.list(definitions)) { assertEquals(37, paths.count()); }
+        try (var paths = Files.list(definitions)) { assertEquals(38, paths.count()); }
         assertFalse(Files.exists(exporter.getDatapackDir().toPath().resolve("data/rppacks/enchantment")));
         try (var paths = Files.walk(exporter.getDatapackDir().toPath())) {
             for (Path path : paths.filter(p -> p.toString().endsWith(".json")).toList()) {
@@ -72,7 +72,7 @@ class DatapackIntegrityTest {
         try(var paths=Files.walk(exporter.getDatapackDir().toPath().resolve("data"))) {
             var definitions=paths.filter(p->p.toString().contains("enchantment") && p.getFileName().toString().endsWith(".json")
                     && !p.toString().contains("tags")).toList();
-            assertEquals(37,definitions.size());
+            assertEquals(38,definitions.size());
             assertTrue(definitions.stream().allMatch(p->p.getParent().getParent().getFileName().toString().equals("enhancedenchantbook")));
         }
         var overloadJson = json(exporter, "data/enhancedenchantbook/enchantment/overload.json");
@@ -87,6 +87,12 @@ class DatapackIntegrityTest {
         var wideExclusive = json(exporter, "data/enhancedenchantbook/enchantment/wide_mining.json")
                 .getAsJsonArray("exclusive_set").toString();
         assertTrue(wideExclusive.contains("enhancedenchantbook:vein_mining"));
+        var acroExclusive = json(exporter, "data/enhancedenchantbook/enchantment/acrobatics.json")
+                .getAsJsonArray("exclusive_set").toString();
+        assertTrue(acroExclusive.contains("enhancedenchantbook:antigravity"));
+        var antiExclusive = json(exporter, "data/enhancedenchantbook/enchantment/antigravity.json")
+                .getAsJsonArray("exclusive_set").toString();
+        assertTrue(antiExclusive.contains("enhancedenchantbook:acrobatics"));
     }
 
     @Test void repeatedExportIsUnchangedAndConfigEditsAreDetected() throws IOException {
@@ -108,7 +114,7 @@ class DatapackIntegrityTest {
         var exporter = exporter(new YamlConfiguration(), enchants);
         exporter.exportDatapack();
         var tag = json(exporter, "data/minecraft/tags/enchantment/in_enchanting_table.json").getAsJsonArray("values");
-        assertEquals(35, tag.size());
+        assertEquals(36, tag.size());
         assertFalse(tag.toString().contains("agility"));
         assertFalse(tag.toString().contains("soulbound"));
         assertNotNull(json(exporter, "data/enhancedenchantbook/enchantment/agility.json"));
@@ -164,6 +170,7 @@ class DatapackIntegrityTest {
         assertEquals("#enhancedenchantbook:shields", json(exporter, "data/enhancedenchantbook/enchantment/light_shield.json").get("supported_items").getAsString());
         assertEquals("#minecraft:foot_armor", json(exporter, "data/enhancedenchantbook/enchantment/flight.json").get("supported_items").getAsString());
         assertEquals("#minecraft:chest_armor", json(exporter, "data/enhancedenchantbook/enchantment/health_boost.json").get("supported_items").getAsString());
+        assertEquals("#minecraft:foot_armor", json(exporter, "data/enhancedenchantbook/enchantment/acrobatics.json").get("supported_items").getAsString());
         assertEquals("#minecraft:pickaxes", json(exporter, "data/enhancedenchantbook/enchantment/vein_mining.json").get("supported_items").getAsString());
         assertEquals("#minecraft:enchantable/crossbow", json(exporter, "data/enhancedenchantbook/enchantment/overload.json").get("supported_items").getAsString());
         var mowingItems=json(exporter,"data/enhancedenchantbook/tags/item/mowing_tools.json").getAsJsonArray("values");

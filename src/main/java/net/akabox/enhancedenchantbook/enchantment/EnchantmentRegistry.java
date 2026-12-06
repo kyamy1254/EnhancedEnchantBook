@@ -78,6 +78,7 @@ public class EnchantmentRegistry {
         register(new NightVisionEnchant(plugin));
         register(new FlightEnchant(plugin));
         register(new HealthBoostEnchant(plugin));
+        register(new AcrobaticsEnchant(plugin));
 
         if (plugin != null) {
             plugin.getLogger().info("Registered " + enchantsById.size() + " custom enchantments.");

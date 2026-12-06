@@ -43,6 +43,10 @@ public final class ConfigValidator {
                 if (key.endsWith("max-bookshelves")) max = 128;
                 if (key.endsWith("max-level-cost")) { min = 3; max = 255; }
                 if (key.contains("radius")) max = 8;
+                if (key.endsWith("item-hit-radius")) { min = 0.1; max = 4.0; }
+                if (key.endsWith("entity-damage")) { min = 0; max = 20; }
+                if (key.endsWith("decay-per-block")) { min = 0; max = 1; }
+                if (key.contains("level-multiplier-lv")) { min = 0; max = 10; }
                 if (key.endsWith("max-logs")) { min = 1; max = 4096; }
                 if (key.endsWith("max-books-per-chest")) max = 27;
                 if (key.endsWith("tick-limit-ms")) { min = .05; max = 10; }

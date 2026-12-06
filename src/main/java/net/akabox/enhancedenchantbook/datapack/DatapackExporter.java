@@ -305,13 +305,14 @@ public class DatapackExporter {
         sb.append("give @s netherite_helmet[enchantments={\"enhancedenchantbook:night_vision\":1}] 1\n");
         sb.append("give @s netherite_leggings 1\n");
         sb.append("give @s netherite_boots[enchantments={\"enhancedenchantbook:agility\":2,\"enhancedenchantbook:leaping\":2,\"enhancedenchantbook:antigravity\":1,\"enhancedenchantbook:flight\":1}] 1\n");
+        sb.append("give @s netherite_boots[enchantments={\"enhancedenchantbook:agility\":2,\"enhancedenchantbook:acrobatics\":3}] 1\n");
         sb.append("give @s arrow 64\n");
         sb.append("give @s spectral_arrow 16\n");
         sb.append("give @s tipped_arrow[potion_contents={potion:\"minecraft:healing\"}] 16\n");
         sb.append("give @s firework_rocket[fireworks={flight_duration:1,explosions:[{shape:\"large_ball\",colors:[I;16711680,16753920],has_trail:true}]}] 32\n\n");
 
-        // 全37種のエンチャント本
-        sb.append("# 全37種カスタムエンチャント本\n");
+        // 全38種のエンチャント本
+        sb.append("# 全38種カスタムエンチャント本\n");
         for (CustomEnchant enchant : enchants) {
             sb.append("give @s enchanted_book[stored_enchantments={\"enhancedenchantbook:")
                     .append(enchant.getId()).append("\":")

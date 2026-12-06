@@ -213,6 +213,15 @@ public final class FlightController implements Listener {
         }
     }
 
+    /** 指定プレイヤーに飛行破損時の安全着地保護が残っているか返す。 */
+    public boolean hasActiveSafeLanding(UUID uuid) {
+        if (uuid == null) {
+            return false;
+        }
+        GrapplerController.FallProtection prot = safeLandingProtections.get(uuid);
+        return prot != null && !prot.isExpired(System.currentTimeMillis());
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onFallDamage(EntityDamageEvent event) {
         if (!(event.getEntity() instanceof Player player) || event.getCause() != EntityDamageEvent.DamageCause.FALL) {

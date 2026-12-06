@@ -3,6 +3,7 @@ package net.akabox.enhancedenchantbook.enchantment;
 import net.akabox.enhancedenchantbook.enchantment.impl.ranged.GrapplerEnchant;
 import net.akabox.enhancedenchantbook.listener.GrapplerController;
 import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.entity.EntityType;
 import org.bukkit.util.Vector;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -171,5 +172,38 @@ class GrapplerPhysicsTest {
     void defaultToolProtectionIsEnabled() {
         GrapplerEnchant grappler = new GrapplerEnchant(null);
         assertTrue(grappler.isToolProtectionEnabled());
+    }
+
+    @Test
+    @DisplayName("エンティティ・アイテム引き寄せベクトルが射手向きと適度な上向きリフトを持ち範囲外ではnullを返すこと")
+    void entityPullImpulsePullsTowardShooterWithLiftAndRangeChecks() {
+        Vector shooter = new Vector(10, 65, 0);
+        Vector mob = new Vector(25, 64, 0);
+        Vector pull = GrapplerEnchant.calculateEntityPullImpulse(shooter, mob, 1.8, 90.0);
+        assertNotNull(pull);
+        assertTrue(pull.getX() < 0.0, "射手方向(-X)へ引き寄せられること: " + pull.getX());
+        assertTrue(pull.getY() >= 0.32, "地面摩擦を越える上向きリフトが付くこと: " + pull.getY());
+
+        assertNull(GrapplerEnchant.calculateEntityPullImpulse(shooter, shooter.clone().add(new Vector(0.2, 0, 0)), 1.8, 30.0));
+        assertNull(GrapplerEnchant.calculateEntityPullImpulse(shooter, new Vector(100, 64, 0), 1.8, 30.0));
+        assertNull(GrapplerEnchant.calculateEntityPullImpulse(null, mob, 1.8, 30.0));
+    }
+
+    @Test
+    @DisplayName("アンカー線分とドロップアイテムの最短距離スイープおよび引き寄せ可能エンティティ判定が正しいこと")
+    void segmentDistanceAndPullableEntityTypeChecks() {
+        Vector a = new Vector(0, 64, 0);
+        Vector b = new Vector(10, 64, 0);
+        assertEquals(0.0, GrapplerEnchant.segmentDistanceSquared(a, b, new Vector(5, 64, 0)), 1e-9);
+        assertEquals(0.25, GrapplerEnchant.segmentDistanceSquared(a, b, new Vector(5, 64.5, 0)), 1e-6);
+        assertEquals(4.0, GrapplerEnchant.segmentDistanceSquared(a, b, new Vector(-2, 64, 0)), 1e-6);
+
+        assertTrue(GrapplerController.isPullableEntityType(EntityType.ZOMBIE));
+        assertTrue(GrapplerController.isPullableEntityType(EntityType.PLAYER));
+        assertTrue(GrapplerController.isPullableEntityType(EntityType.ITEM));
+        assertFalse(GrapplerController.isPullableEntityType(EntityType.ENDER_DRAGON));
+        assertFalse(GrapplerController.isPullableEntityType(EntityType.WITHER));
+        assertFalse(GrapplerController.isPullableEntityType(EntityType.ARMOR_STAND));
+        assertFalse(GrapplerController.isPullableEntityType(null));
     }
 }
