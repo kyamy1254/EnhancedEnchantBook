@@ -173,17 +173,21 @@ public class ItemApplicabilityTest {
         AgilityEnchant agility = new AgilityEnchant(null);
         AntigravityEnchant antigravity = new AntigravityEnchant(null);
         FlightEnchant flight = new FlightEnchant(null);
+        AcrobaticsEnchant acrobatics = new AcrobaticsEnchant(null);
 
         Material boots = Material.NETHERITE_BOOTS;
         assertTrue(agility.canEnchantMaterial(boots));
         assertTrue(antigravity.canEnchantMaterial(boots));
         assertTrue(flight.canEnchantMaterial(boots));
+        assertTrue(acrobatics.canEnchantMaterial(boots));
 
         Material leggings = Material.NETHERITE_LEGGINGS;
         assertFalse(agility.canEnchantMaterial(leggings));
         assertFalse(antigravity.canEnchantMaterial(leggings));
         assertFalse(flight.canEnchantMaterial(leggings));
+        assertFalse(acrobatics.canEnchantMaterial(leggings));
         assertFalse(flight.canEnchantMaterial(Material.DIAMOND_CHESTPLATE));
+        assertFalse(acrobatics.canEnchantMaterial(null));
     }
 
     @Test

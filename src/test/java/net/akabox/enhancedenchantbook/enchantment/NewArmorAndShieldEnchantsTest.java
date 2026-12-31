@@ -1,5 +1,7 @@
 package net.akabox.enhancedenchantbook.enchantment;
 
+import net.akabox.enhancedenchantbook.enchantment.impl.armor.AcrobaticsEnchant;
+import net.akabox.enhancedenchantbook.enchantment.impl.armor.AntigravityEnchant;
 import net.akabox.enhancedenchantbook.enchantment.impl.armor.FlightEnchant;
 import net.akabox.enhancedenchantbook.enchantment.impl.armor.HealthBoostEnchant;
 import net.akabox.enhancedenchantbook.enchantment.impl.combat.DeflectionEnchant;
@@ -8,6 +10,10 @@ import net.akabox.enhancedenchantbook.enchantment.impl.combat.ReflectionEnchant;
 import net.akabox.enhancedenchantbook.listener.EnchantEventListener;
 import net.akabox.enhancedenchantbook.listener.FlightController;
 import net.akabox.enhancedenchantbook.listener.LightShieldController;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextDecoration;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.GameMode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -118,5 +124,36 @@ class NewArmorAndShieldEnchantsTest {
         assertFalse(LightShieldController.isUseEffectsSynced(0.734f, false, true, 1.0f));
         assertFalse(LightShieldController.isUseEffectsSynced(1.0f, true, true, 1.0f));
         assertFalse(LightShieldController.isUseEffectsSynced(1.0f, false, false, 1.0f));
+    }
+
+    @Test
+    @DisplayName("アクロバット (acrobatics) が高さ減衰・レベル倍率・反重力排他・灰色斜体の受け身通知を正しく実装すること")
+    void acrobaticsHeightChanceScalingConflictsAndNoticeWork() {
+        AcrobaticsEnchant acro = new AcrobaticsEnchant(null);
+        AntigravityEnchant anti = new AntigravityEnchant(null);
+
+        assertEquals("acrobatics", acro.getId());
+        assertEquals(3, acro.getMaxLevel());
+        assertEquals(EnchantmentTier.RARE, acro.getTier());
+        assertTrue(acro.conflictsWith(anti));
+        assertTrue(anti.conflictsWith(acro));
+
+        double c5Lv1 = AcrobaticsEnchant.calculateNegateChance(5.0, 1, 0.45, 0.012, 0.05, 0.90, acro.getLevelMultiplier(1));
+        double c5Lv3 = AcrobaticsEnchant.calculateNegateChance(5.0, 3, 0.45, 0.012, 0.05, 0.90, acro.getLevelMultiplier(3));
+        double c20Lv1 = AcrobaticsEnchant.calculateNegateChance(20.0, 1, 0.45, 0.012, 0.05, 0.90, acro.getLevelMultiplier(1));
+        double c50Lv3 = AcrobaticsEnchant.calculateNegateChance(50.0, 3, 0.45, 0.012, 0.05, 0.90, acro.getLevelMultiplier(3));
+
+        assertEquals(0.0, AcrobaticsEnchant.calculateNegateChance(3.0, 3, 0.45, 0.012, 0.05, 0.90, 1.7), 1e-6);
+        assertEquals(0.426, c5Lv1, 1e-6);
+        assertEquals(0.7242, c5Lv3, 1e-6);
+        assertTrue(c5Lv3 > c5Lv1, "レベルが高いほど確率倍率が上がること");
+        assertTrue(c5Lv1 > c20Lv1 && c20Lv1 > 0.05, "高い場所ほど確率が下がること");
+        assertEquals(0.05 * 1.7, c50Lv3, 1e-6, "超高所でも最低基本確率×レベル倍率が維持されること");
+        assertEquals(0.90, AcrobaticsEnchant.calculateNegateChance(4.0, 3, 0.80, 0.01, 0.05, 0.90, 2.0), 1e-6);
+
+        Component notice = AcrobaticsEnchant.dodgeNotice("ja");
+        assertEquals(NamedTextColor.GRAY, notice.color());
+        assertTrue(notice.hasDecoration(TextDecoration.ITALIC));
+        assertEquals("受け身でダメージを防いだ", PlainTextComponentSerializer.plainText().serialize(notice));
     }
 }

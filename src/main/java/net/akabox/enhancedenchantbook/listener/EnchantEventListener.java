@@ -1264,8 +1264,45 @@ public class EnchantEventListener implements Listener {
     public void onAntigravityFall(EntityDamageEvent event) {
         if(!(event.getEntity() instanceof Player player) || !AntigravityEnchant.prevents(event.getDamageSource().getDamageType().getKey())) return;
         var enchant=plugin.getRegistry().getEnchant("antigravity");
-        if(enchant!=null && enchant.isEnabled() && enchant.getLevel(player.getInventory().getBoots())>0) event.setCancelled(true);
+        if(enchant!=null && enchant.isEnabled() && enchant.getLevel(player.getInventory().getBoots())>0) {
+            event.setCancelled(true);
+            return;
+        }
         // Keep native fall distance until landing/smashing; resetting it every move disables mace smashes.
+
+        // アクロバット (acrobatics): グラップラー・飛行の安全保護が効いていない通常落下にのみ高さに応じた確率で受け身判定
+        if (event.getDamage() <= 0 || player.getFallDistance() <= 3.0f
+                || grappler.hasActiveFallProtection(player.getUniqueId())
+                || flight.hasActiveSafeLanding(player.getUniqueId())) {
+            return;
+        }
+        AcrobaticsEnchant acrobatics = (AcrobaticsEnchant) plugin.getRegistry().getEnchant("acrobatics");
+        if (acrobatics == null || !acrobatics.isEnabled()) {
+            return;
+        }
+        int lvl = Math.min(3, acrobatics.getLevel(player.getInventory().getBoots()));
+        if (lvl <= 0) {
+            return;
+        }
+        double chance = AcrobaticsEnchant.calculateNegateChance(
+                player.getFallDistance(),
+                lvl,
+                acrobatics.getBaseChance(),
+                acrobatics.getDecayPerBlock(),
+                acrobatics.getMinBaseChance(),
+                acrobatics.getMaxChance(),
+                acrobatics.getLevelMultiplier(lvl)
+        );
+        if (ThreadLocalRandom.current().nextDouble() < chance) {
+            event.setCancelled(true);
+            player.sendActionBar(AcrobaticsEnchant.dodgeNotice(plugin.getConfigManager().getLanguage()));
+            if (sound("acrobatics")) {
+                playSound(player, player.getLocation(), Sound.ENTITY_PLAYER_ATTACK_SWEEP, 0.45f, 1.4f);
+            }
+            if (particles("acrobatics")) {
+                spawnParticle(player.getWorld(), Particle.CLOUD, player.getLocation().add(0.0, 0.1, 0.0), 10, 0.35, 0.05, 0.35, 0.04);
+            }
+        }
     }
 
     // 6.3 毒耐性 (anti_venom - 仕様書準拠: 80%短縮, 再生短縮副作用)

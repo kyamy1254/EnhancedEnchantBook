@@ -19,6 +19,7 @@ public class AntigravityEnchant extends CustomEnchant {
                 "ブーツ装備時、重力が極めて小さくなり空中を優雅に滑空・滞空可能になり、落下ダメージを完全に無効化します。",
                 "Drastically reduces gravity and completely negates fall damage while wearing boots.",
                 1, EnchantmentTier.EPIC);
+        addConflict("acrobatics");
     }
 
     @Override

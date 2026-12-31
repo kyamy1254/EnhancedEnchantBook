@@ -506,6 +506,34 @@ public final class ConfigDescriptions {
                     "[" + enchantLabel + "] 発射された連射矢が自動消滅するまでの寿命（tick）。",
                     "[" + enchantLabel + "] Despawn lifetime in ticks for barrage arrows."
             );
+            case "entity-damage" -> new LocalizedText(
+                    "[" + enchantLabel + "] アンカー矢が生物エンティティに命中した際の軽微な矢ダメージ。",
+                    "[" + enchantLabel + "] Minor arrow damage dealt when grappling a living entity."
+            );
+            case "entity-pull-speed" -> new LocalizedText(
+                    "[" + enchantLabel + "] 命中したエンティティ・アイテムを引き寄せる基本速度。",
+                    "[" + enchantLabel + "] Base pull speed when reeling in a hit entity or item."
+            );
+            case "item-hit-radius" -> new LocalizedText(
+                    "[" + enchantLabel + "] 飛行中のアンカー矢がドロップアイテムを捕捉する半径（ブロック）。",
+                    "[" + enchantLabel + "] Capture radius in blocks for dropped items along the anchor flight."
+            );
+            case "base-chance" -> new LocalizedText(
+                    "[" + enchantLabel + "] 最低落下高度（3ブロック超）直後における基本無効化確率。",
+                    "[" + enchantLabel + "] Base negate probability just above minimum fall height (3 blocks)."
+            );
+            case "decay-per-block" -> new LocalizedText(
+                    "[" + enchantLabel + "] 落下高さ1ブロック増加ごとの基本確率減少幅。",
+                    "[" + enchantLabel + "] Base probability decay per extra block of fall distance."
+            );
+            case "min-base-chance" -> new LocalizedText(
+                    "[" + enchantLabel + "] 高所落下時でも維持される最低基本確率。",
+                    "[" + enchantLabel + "] Minimum floor for the base probability on extreme falls."
+            );
+            case "max-chance" -> new LocalizedText(
+                    "[" + enchantLabel + "] レベル倍率適用後の最大無効化確率上限。",
+                    "[" + enchantLabel + "] Maximum negate probability cap after level multiplier."
+            );
             default -> describeParameterizedEnchantmentSetting(enchantLabel, param, defaults, yamlPath);
         };
     }
@@ -608,6 +636,10 @@ public final class ConfigDescriptions {
                 case "max-blocks" -> new LocalizedText(
                         "[" + enchantLabel + "] Lv." + lv + " の1回あたり最大連鎖採掘ブロック数。",
                         "[" + enchantLabel + "] Maximum connected ore blocks mined per activation at Lv." + lv + "."
+                );
+                case "level-multiplier" -> new LocalizedText(
+                        "[" + enchantLabel + "] Lv." + lv + " のアクロバット受け身確率倍率。",
+                        "[" + enchantLabel + "] Acrobatics fall negate chance multiplier at Lv." + lv + "."
                 );
                 default -> null;
             };

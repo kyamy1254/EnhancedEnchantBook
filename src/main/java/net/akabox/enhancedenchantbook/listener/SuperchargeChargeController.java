@@ -139,7 +139,8 @@ public final class SuperchargeChargeController implements Listener {
                     }
                 }
                 if (particlesEnabled()) {
-                    spawnChargeParticlesToOthers(player, Particle.ENCHANTED_HIT, 8, 0.25, 0.05);
+                    Location front = player.getEyeLocation().add(player.getEyeLocation().getDirection().multiply(0.9));
+                    player.getWorld().spawnParticle(Particle.ENCHANTED_HIT, front, 8, 0.15, 0.15, 0.15, 0.05);
                 }
                 state.lastActiveLevel = activeLvl;
             }

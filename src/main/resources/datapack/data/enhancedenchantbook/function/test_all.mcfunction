@@ -45,12 +45,13 @@ give @s crossbow[custom_name={text:"[EEB検証] オーバーロード"},enchantm
 give @s netherite_helmet[enchantments={"enhancedenchantbook:night_vision":1}] 1
 give @s netherite_leggings 1
 give @s netherite_boots[enchantments={"enhancedenchantbook:agility":2,"enhancedenchantbook:leaping":2,"enhancedenchantbook:antigravity":1,"enhancedenchantbook:flight":1}] 1
+give @s netherite_boots[enchantments={"enhancedenchantbook:agility":2,"enhancedenchantbook:acrobatics":3}] 1
 give @s arrow 64
 give @s spectral_arrow 16
 give @s tipped_arrow[potion_contents={potion:"minecraft:healing"}] 16
 give @s firework_rocket[fireworks={flight_duration:1,explosions:[{shape:"large_ball",colors:[I;16711680,16753920],has_trail:true}]}] 32
 
-# 全37種カスタムエンチャント本
+# 全38種カスタムエンチャント本
 give @s enchanted_book[stored_enchantments={"enhancedenchantbook:wide_mining":1}] 1
 give @s enchanted_book[stored_enchantments={"enhancedenchantbook:vein_mining":3}] 1
 give @s enchanted_book[stored_enchantments={"enhancedenchantbook:smelting_touch":1}] 1
@@ -88,5 +89,6 @@ give @s enchanted_book[stored_enchantments={"enhancedenchantbook:anti_venom":1}]
 give @s enchanted_book[stored_enchantments={"enhancedenchantbook:night_vision":1}] 1
 give @s enchanted_book[stored_enchantments={"enhancedenchantbook:flight":1}] 1
 give @s enchanted_book[stored_enchantments={"enhancedenchantbook:health_boost":5}] 1
+give @s enchanted_book[stored_enchantments={"enhancedenchantbook:acrobatics":3}] 1
 
 tellraw @s {"text":"[EnhancedEnchantBook] テストキットの付与が完了しました！","color":"green"}

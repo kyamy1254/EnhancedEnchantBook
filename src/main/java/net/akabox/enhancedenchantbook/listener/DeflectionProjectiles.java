@@ -27,7 +27,24 @@ public final class DeflectionProjectiles {
         SHULKER_BULLET,
         SNOWBALL,
         EGG,
+        ICE_BALL,
         OTHER
+    }
+
+    /** Minecraft 26.4+ の IceBall クラスを共通JAR互換で動的解決する。 */
+    private static final Class<? extends Projectile> ICE_BALL_CLASS = resolveIceBallClass();
+
+    @SuppressWarnings("unchecked")
+    private static Class<? extends Projectile> resolveIceBallClass() {
+        try {
+            Class<?> cls = Class.forName("org.bukkit.entity.IceBall");
+            if (Projectile.class.isAssignableFrom(cls)) {
+                return (Class<? extends Projectile>) cls;
+            }
+        } catch (ClassNotFoundException ignored) {
+            // 26.1.2〜26.3 では未存在のため null
+        }
+        return null;
     }
 
     /**
@@ -50,7 +67,16 @@ public final class DeflectionProjectiles {
         if (projectile instanceof ShulkerBullet) return DeflectedType.SHULKER_BULLET;
         if (projectile instanceof Snowball) return DeflectedType.SNOWBALL;
         if (projectile instanceof Egg) return DeflectedType.EGG;
+        if (isIceBall(projectile)) return DeflectedType.ICE_BALL;
         return DeflectedType.OTHER;
+    }
+
+    private static boolean isIceBall(Projectile projectile) {
+        if (ICE_BALL_CLASS != null && ICE_BALL_CLASS.isInstance(projectile)) {
+            return true;
+        }
+        EntityType entityType = projectile.getType();
+        return entityType != null && "ICE_BALL".equals(entityType.name());
     }
 
     /**
@@ -170,6 +196,19 @@ public final class DeflectionProjectiles {
                     egg.setShooter(player);
                     egg.setVelocity(dir.clone().multiply(speed));
                 });
+            }
+            case ICE_BALL -> {
+                if (ICE_BALL_CLASS != null) {
+                    counter = player.getWorld().spawn(spawnLoc, ICE_BALL_CLASS, ib -> {
+                        ib.setShooter(player);
+                        ib.setVelocity(dir.clone().multiply(speed));
+                    });
+                } else {
+                    counter = player.getWorld().spawn(spawnLoc, Snowball.class, sb -> {
+                        sb.setShooter(player);
+                        sb.setVelocity(dir.clone().multiply(speed));
+                    });
+                }
             }
             default -> {
                 Arrow arrow = player.getWorld().spawnArrow(spawnLoc, dir, (float) speed, 0.0f, Arrow.class);

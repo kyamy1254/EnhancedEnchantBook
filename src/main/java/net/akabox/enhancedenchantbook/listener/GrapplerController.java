@@ -16,6 +16,10 @@ import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.entity.AbstractArrow;
 import org.bukkit.entity.Arrow;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.EntityType;
+import org.bukkit.entity.Item;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
@@ -35,12 +39,15 @@ import org.bukkit.inventory.meta.CrossbowMeta;
 import org.bukkit.inventory.meta.Damageable;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.util.BoundingBox;
 import org.bukkit.util.RayTraceResult;
 import org.bukkit.util.Vector;
 
 import java.time.Duration;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -52,6 +59,22 @@ public final class GrapplerController implements Listener {
     private static final double PARTICLE_SPACING = 0.35;
     private static final double PARTICLE_Y_OFFSET = 0.15;
     private static final long ARROW_TIMEOUT_TICKS = 80L;
+    private static final double ENTITY_RAY_SIZE = 0.4;
+    private static final Set<EntityType> NON_PULLABLE_TYPES = EnumSet.of(
+            EntityType.ENDER_DRAGON,
+            EntityType.WITHER,
+            EntityType.ARMOR_STAND,
+            EntityType.MARKER,
+            EntityType.INTERACTION,
+            EntityType.PAINTING,
+            EntityType.ITEM_FRAME,
+            EntityType.GLOW_ITEM_FRAME,
+            EntityType.LEASH_KNOT,
+            EntityType.AREA_EFFECT_CLOUD,
+            EntityType.BLOCK_DISPLAY,
+            EntityType.ITEM_DISPLAY,
+            EntityType.TEXT_DISPLAY
+    );
 
     private final EnhancedEnchantBookPlugin plugin;
     private final Map<UUID, Session> activeSessions = new HashMap<>();
@@ -222,6 +245,65 @@ public final class GrapplerController implements Listener {
         }
     }
 
+    /** 指定プレイヤーにグラップラー由来の有効な落下ダメージ保護が残っているか返す。 */
+    public boolean hasActiveFallProtection(UUID uuid) {
+        if (uuid == null) {
+            return false;
+        }
+        FallProtection protection = fallProtections.get(uuid);
+        return protection != null && !protection.isExpired(System.currentTimeMillis());
+    }
+
+    /** グラップラーで引き寄せ可能なエンティティ種別かを判定する純粋ヘルパー。 */
+    public static boolean isPullableEntityType(EntityType type) {
+        return type != null && !NON_PULLABLE_TYPES.contains(type);
+    }
+
+    private static boolean isPullableEntity(Player shooter, Entity entity) {
+        if (entity == null || !entity.isValid() || entity.isDead()) {
+            return false;
+        }
+        if (entity instanceof Item item) {
+            UUID owner = item.getOwner();
+            return owner == null || owner.equals(shooter.getUniqueId());
+        }
+        if (entity instanceof LivingEntity living) {
+            if (!isPullableEntityType(living.getType())) {
+                return false;
+            }
+            if (living instanceof Player targetPlayer) {
+                return !targetPlayer.getUniqueId().equals(shooter.getUniqueId())
+                        && targetPlayer.getGameMode() != GameMode.SPECTATOR;
+            }
+            return true;
+        }
+        return false;
+    }
+
+    private static boolean hasTargetInRange(Player player, double range) {
+        Location eye = player.getEyeLocation();
+        RayTraceResult ray = player.getWorld().rayTrace(
+                eye, eye.getDirection(), range, FluidCollisionMode.NEVER, true,
+                ENTITY_RAY_SIZE, entity -> isPullableEntity(player, entity));
+        if (ray != null && (ray.getHitBlock() != null || ray.getHitEntity() != null)) {
+            return true;
+        }
+        // ドロップアイテムは当たり判定が小さいためレイ付近のスイープ確認も行う
+        Vector start = eye.toVector();
+        Vector dir = eye.getDirection().normalize();
+        Vector end = start.clone().add(dir.multiply(range));
+        BoundingBox box = BoundingBox.of(start, end).expand(0.8);
+        for (Entity candidate : player.getWorld().getNearbyEntities(box)) {
+            if (candidate instanceof Item && isPullableEntity(player, candidate)) {
+                Vector center = candidate.getLocation().toVector().add(new Vector(0.0, 0.15, 0.0));
+                if (GrapplerEnchant.segmentDistanceSquared(start, end, center) <= 0.64) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     /** 2tickごとに所持者のクールダウン・射程・装填状態をサブタイトルで表示する。 */
     private void tickIndicator() {
         indicatorTicks++;
@@ -242,14 +324,7 @@ public final class GrapplerController implements Listener {
             }
 
             boolean onCooldown = isOnCooldown(player, now);
-            boolean inRange = false;
-            if (!onCooldown) {
-                double range = grappler.getMaxRange(held.level());
-                Location eye = player.getEyeLocation();
-                RayTraceResult ray = player.getWorld().rayTraceBlocks(
-                        eye, eye.getDirection(), range, FluidCollisionMode.NEVER, true);
-                inRange = ray != null && ray.getHitBlock() != null;
-            }
+            boolean inRange = !onCooldown && hasTargetInRange(player, grappler.getMaxRange(held.level()));
             NamedTextColor color = resolveIndicatorColor(onCooldown, inRange, isLoadedWithArrow(held.item()));
 
             NamedTextColor prev = indicatorColors.get(player.getUniqueId());
@@ -345,9 +420,7 @@ public final class GrapplerController implements Listener {
 
         double effectiveRange = grappler.getMaxRange(level);
         Location eye = player.getEyeLocation();
-        RayTraceResult ray = player.getWorld().rayTraceBlocks(
-                eye, eye.getDirection(), effectiveRange, FluidCollisionMode.NEVER, true);
-        if (ray == null || ray.getHitBlock() == null) {
+        if (!hasTargetInRange(player, effectiveRange)) {
             applyCooldown(player, grappler.getFailureCooldownTicks());
             if (soundsEnabled()) {
                 player.playSound(player.getLocation(), Sound.ENTITY_ARROW_HIT_PLAYER, 1.0f, 1.0f);
@@ -402,11 +475,20 @@ public final class GrapplerController implements Listener {
                 endSession(uuid);
                 return;
             }
+            Location current = arrow.getLocation();
+            // 矢は通常ドロップアイテムと衝突判定を持たないため、移動線分とのスイープ判定で捕捉する
+            if (current.getWorld().equals(session.lastTrailLoc.getWorld())) {
+                Item hitItem = findHitItemAlongSegment(player, session.lastTrailLoc, current, grappler.getItemHitRadius());
+                if (hitItem != null) {
+                    pullTargetEntity(player, hitItem, grappler, session.level, false);
+                    endSession(uuid);
+                    return;
+                }
+            }
             if (!particlesEnabled()) {
-                session.lastTrailLoc = arrow.getLocation().clone();
+                session.lastTrailLoc = current.clone();
                 return;
             }
-            Location current = arrow.getLocation();
             if (!current.getWorld().equals(session.lastTrailLoc.getWorld())) {
                 session.lastTrailLoc = current.clone();
                 return;
@@ -453,6 +535,28 @@ public final class GrapplerController implements Listener {
         }
 
         UUID uuid = player.getUniqueId();
+        Entity hitEntity = event.getHitEntity();
+        if (hitEntity != null) {
+            if (hitEntity instanceof Item item) {
+                event.setCancelled(true);
+                Session session = endSession(uuid);
+                GrapplerEnchant grappler = getEnchant();
+                if (session != null && grappler != null && grappler.isEnabled() && isPullableEntity(player, item)) {
+                    pullTargetEntity(player, item, grappler, session.level, false);
+                }
+                return;
+            }
+            // LivingEntity等は直後の EntityDamageByEntityEvent で軽微ダメージと引き寄せを確定させる
+            // 保護プラグイン等でダメージイベントが発火・拒否された場合の保険として1tick後にセッションを片付ける
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                Session active = activeSessions.get(uuid);
+                if (active != null && active.arrow.equals(arrow)) {
+                    endSession(uuid);
+                }
+            });
+            return;
+        }
+
         Session session = endSession(uuid);
         if (session == null || event.getHitBlock() == null) {
             return;
@@ -510,8 +614,11 @@ public final class GrapplerController implements Listener {
         }
     }
 
-    /** アンカー矢によるエンティティへの誤爆ダメージを完全に無効化する。 */
-    @EventHandler(priority = EventPriority.HIGHEST)
+    /**
+     * アンカー矢がエンティティに命中した際、許可対象には軽微な矢ダメージと引き寄せを適用する。
+     * アイテムや非対象エンティティはダメージを与えない。
+     */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onAnchorDamage(EntityDamageByEntityEvent event) {
         if (!(event.getDamager() instanceof Arrow arrow)) {
             return;
@@ -519,11 +626,92 @@ public final class GrapplerController implements Listener {
         if (!arrow.getPersistentDataContainer().has(ANCHOR_KEY, PersistentDataType.BYTE)) {
             return;
         }
-        event.setCancelled(true);
-        if (arrow.getShooter() instanceof Player player) {
-            endSession(player.getUniqueId());
-        } else if (arrow.isValid()) {
-            arrow.remove();
+        if (!(arrow.getShooter() instanceof Player player)) {
+            event.setCancelled(true);
+            if (arrow.isValid()) {
+                arrow.remove();
+            }
+            return;
+        }
+        UUID uuid = player.getUniqueId();
+        Session session = activeSessions.get(uuid);
+        GrapplerEnchant grappler = getEnchant();
+        Entity target = event.getEntity();
+
+        if (session == null || grappler == null || !grappler.isEnabled() || !isPullableEntity(player, target)) {
+            event.setCancelled(true);
+            endSession(uuid);
+            return;
+        }
+        if (target instanceof Item item) {
+            event.setCancelled(true);
+            pullTargetEntity(player, item, grappler, session.level, false);
+            endSession(uuid);
+            return;
+        }
+
+        double dmg = grappler.getEntityDamage();
+        if (dmg <= 0.0) {
+            event.setCancelled(true);
+        } else {
+            event.setDamage(dmg);
+        }
+        int level = session.level;
+        endSession(uuid);
+        pullTargetEntity(player, target, grappler, level, true);
+    }
+
+    private static Item findHitItemAlongSegment(Player shooter, Location from, Location to, double hitRadius) {
+        double radius = Math.max(0.1, hitRadius);
+        double radiusSq = radius * radius;
+        Vector a = from.toVector();
+        Vector b = to.toVector();
+        BoundingBox box = BoundingBox.of(a, b).expand(radius);
+        Item closest = null;
+        double closestDistSq = Double.MAX_VALUE;
+        for (Entity entity : to.getWorld().getNearbyEntities(box)) {
+            if (entity instanceof Item item && isPullableEntity(shooter, item)) {
+                Vector center = item.getLocation().toVector().add(new Vector(0.0, 0.15, 0.0));
+                double distSq = GrapplerEnchant.segmentDistanceSquared(a, b, center);
+                if (distSq <= radiusSq && distSq < closestDistSq) {
+                    closest = item;
+                    closestDistSq = distSq;
+                }
+            }
+        }
+        return closest;
+    }
+
+    private void pullTargetEntity(Player shooter, Entity target, GrapplerEnchant grappler, int level, boolean delayOneTick) {
+        if (!shooter.isOnline() || shooter.isDead() || !shooter.getWorld().equals(target.getWorld())) {
+            return;
+        }
+        Runnable apply = () -> {
+            if (!shooter.isOnline() || shooter.isDead() || !target.isValid() || target.isDead()
+                    || !shooter.getWorld().equals(target.getWorld())) {
+                return;
+            }
+            if (target.isInsideVehicle()) {
+                target.leaveVehicle();
+            }
+            Vector pull = GrapplerEnchant.calculateEntityPullImpulse(
+                    shooter.getLocation().add(0.0, 0.6, 0.0).toVector(),
+                    target.getLocation().toVector(),
+                    grappler.getEntityPullSpeed(),
+                    grappler.getMaxRange(level)
+            );
+            if (pull == null) {
+                return;
+            }
+            target.setVelocity(pull);
+            if (soundsEnabled()) {
+                shooter.playSound(shooter.getLocation(), Sound.ENTITY_FISHING_BOBBER_RETRIEVE, 0.9f, 1.25f);
+            }
+        };
+        if (delayOneTick) {
+            Bukkit.getScheduler().runTask(plugin, apply);
+        } else {
+            apply.run();
         }
     }
 

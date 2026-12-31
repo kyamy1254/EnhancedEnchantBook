@@ -653,6 +653,11 @@ public class EnhancedEnchantCommand implements CommandExecutor, TabCompleter, io
             applyEnchantSafely(boots, "antigravity", 1);
             applyEnchantSafely(boots, "flight", 1);
             items.add(boots);
+
+            ItemStack acroBoots = new ItemStack(Material.NETHERITE_BOOTS);
+            applyEnchantSafely(acroBoots, "agility", 2);
+            applyEnchantSafely(acroBoots, "acrobatics", 3);
+            items.add(acroBoots);
         }
 
         if (giveAll || category.equals("books")) {

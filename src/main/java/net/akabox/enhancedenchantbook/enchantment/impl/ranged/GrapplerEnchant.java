@@ -88,6 +88,70 @@ public class GrapplerEnchant extends CustomEnchant {
         return getDouble("gliding-max-speed", 1.8);
     }
 
+    /** 生物エンティティ命中時に与える軽微な矢ダメージを返す（デフォルト2.0）。 */
+    public double getEntityDamage() {
+        return getDouble("entity-damage", 2.0);
+    }
+
+    /** エンティティ・アイテム引き寄せ時の基本速度を返す（デフォルト1.8）。 */
+    public double getEntityPullSpeed() {
+        return getDouble("entity-pull-speed", 1.8);
+    }
+
+    /** 飛行中のアンカー矢がドロップアイテムを捕捉する半径（ブロック）を返す（デフォルト0.8）。 */
+    public double getItemHitRadius() {
+        return getDouble("item-hit-radius", 0.8);
+    }
+
+    /**
+     * 命中したエンティティ・アイテムを射手（{@code shooterPos}）の手元へ引き寄せる速度ベクトルを計算する。
+     * 距離 0.5 未満・有効射程超過・非有限値の場合は null を返す。
+     */
+    public static Vector calculateEntityPullImpulse(Vector shooterPos, Vector targetPos,
+                                                double pullSpeed, double effectiveRange) {
+        if (shooterPos == null || targetPos == null || !Double.isFinite(pullSpeed) || pullSpeed <= 0.0) {
+            return null;
+        }
+        Vector diff = shooterPos.clone().subtract(targetPos);
+        double distance = diff.length();
+        if (!Double.isFinite(distance) || distance < 0.5 || distance > effectiveRange) {
+            return null;
+        }
+        Vector dir = diff.normalize();
+        double speed = Math.min(Math.max(0.6, pullSpeed) + distance * 0.08, 3.2);
+        Vector pull = dir.clone().multiply(speed);
+        double maxHoriz = Math.min(2.6, Math.max(0.45, distance * 0.25));
+        double hSpeed = Math.hypot(pull.getX(), pull.getZ());
+        if (hSpeed > maxHoriz && hSpeed > 1e-9) {
+            double scale = maxHoriz / hSpeed;
+            pull.setX(pull.getX() * scale);
+            pull.setZ(pull.getZ() * scale);
+        }
+        pull.setY(Math.max(0.32, Math.min(1.15, dir.getY() * speed + 0.35)));
+        if (!Double.isFinite(pull.getX()) || !Double.isFinite(pull.getY()) || !Double.isFinite(pull.getZ())) {
+            return null;
+        }
+        return pull;
+    }
+
+    /**
+     * 線分 AB と点 P の最短距離の二乗を返す（アンカー矢とドロップアイテムのスイープ当たり判定用）。
+     */
+    public static double segmentDistanceSquared(Vector a, Vector b, Vector p) {
+        if (a == null || b == null || p == null) {
+            return Double.POSITIVE_INFINITY;
+        }
+        Vector ab = b.clone().subtract(a);
+        double lenSq = ab.lengthSquared();
+        if (lenSq <= 1e-12) {
+            return p.distanceSquared(a);
+        }
+        double t = p.clone().subtract(a).dot(ab) / lenSq;
+        t = Math.max(0.0, Math.min(1.0, t));
+        Vector closest = a.clone().add(ab.multiply(t));
+        return p.distanceSquared(closest);
+    }
+
     /**
      * プレイヤー位置・着弾アンカー位置・現在速度から引き寄せベクトルを算出する。
      * 射程外（2.0未満またはeffectiveRange超過）や非有限値の場合は null を返す。

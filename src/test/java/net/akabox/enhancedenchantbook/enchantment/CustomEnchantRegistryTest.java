@@ -62,15 +62,16 @@ public class CustomEnchantRegistryTest {
                 new RecoilEnchant(null),
                 new LevitationArrowEnchant(null),
                 new GrapplerEnchant(null),
-                new OverloadEnchant(null)
+                new OverloadEnchant(null),
+                new AcrobaticsEnchant(null)
         );
     }
 
     @Test
-    @DisplayName("エンチャント総数: 全37種類のカスタムエンチャントが存在すること")
+    @DisplayName("エンチャント総数: 全38種類のカスタムエンチャントが存在すること")
     public void testEnchantmentCount() {
         List<CustomEnchant> all = createAllEnchantments();
-        assertEquals(37, all.size(), "カスタムエンチャントの総数は全37種類であること");
+        assertEquals(38, all.size(), "カスタムエンチャントの総数は全38種類であること");
     }
 
     @Test

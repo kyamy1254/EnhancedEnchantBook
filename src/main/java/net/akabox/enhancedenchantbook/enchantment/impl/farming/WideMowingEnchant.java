@@ -6,6 +6,8 @@ import net.akabox.enhancedenchantbook.enchantment.EnchantmentTier;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 
+import java.util.Collections;
+import java.util.EnumSet;
 import java.util.Set;
 
 /**
@@ -13,10 +15,21 @@ import java.util.Set;
  */
 public class WideMowingEnchant extends CustomEnchant {
 
-    public static final Set<Material> MOWABLE = Set.of(
-            Material.SHORT_GRASS, Material.TALL_GRASS,
-            Material.FERN, Material.LARGE_FERN, Material.DEAD_BUSH
-    );
+    public static final Set<Material> MOWABLE;
+
+    static {
+        EnumSet<Material> set = EnumSet.of(
+                Material.SHORT_GRASS, Material.TALL_GRASS,
+                Material.FERN, Material.LARGE_FERN, Material.DEAD_BUSH
+        );
+        // Minecraft 26.3+ の赤い低木 (RED_SHRUB) を動的追加
+        try {
+            set.add(Material.valueOf("RED_SHRUB"));
+        } catch (IllegalArgumentException ignored) {
+            // 26.1.2 / 26.2 では未存在のためスキップ
+        }
+        MOWABLE = Collections.unmodifiableSet(set);
+    }
 
     public WideMowingEnchant(EnhancedEnchantBookPlugin plugin) {
         super(plugin, "wide_mowing", "草刈特効", "Wide Mowing",

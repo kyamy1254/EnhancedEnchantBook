@@ -17,7 +17,7 @@ import java.util.Locale;
 import java.util.logging.Logger;
 
 /**
- * Minecraft 26.1.2 / 26.2 向けデータパック自動エクスポートクラス
+ * Minecraft 26.1.2 - 26.4 向けデータパック自動エクスポートクラス
  * - カスタムエンチャント (enhancedenchantbook:*)
  * - 厳格なアイテムタグ定義 (誤付与の完全防止)
  */
@@ -62,14 +62,14 @@ public class DatapackExporter {
             return;
         }
 
-        // 1. pack.mcmeta: 26.1.2 (101.0) through 26.2 (107.1).
+        // 1. pack.mcmeta: 26.1.2 (101.0) through 26.4 / 26.4.1 (129.0).
         File packMetaFile = new File(datapackDir, "pack.mcmeta");
         String packMetaContent = """
                 {
                   "pack": {
                     "pack_format": 101,
                     "min_format": [101, 0],
-                    "max_format": [107, 1],
+                    "max_format": [129, 0],
                     "description": "EnhancedEnchantBook Custom Enchantments Datapack"
                   }
                 }
@@ -305,13 +305,14 @@ public class DatapackExporter {
         sb.append("give @s netherite_helmet[enchantments={\"enhancedenchantbook:night_vision\":1}] 1\n");
         sb.append("give @s netherite_leggings 1\n");
         sb.append("give @s netherite_boots[enchantments={\"enhancedenchantbook:agility\":2,\"enhancedenchantbook:leaping\":2,\"enhancedenchantbook:antigravity\":1,\"enhancedenchantbook:flight\":1}] 1\n");
+        sb.append("give @s netherite_boots[enchantments={\"enhancedenchantbook:agility\":2,\"enhancedenchantbook:acrobatics\":3}] 1\n");
         sb.append("give @s arrow 64\n");
         sb.append("give @s spectral_arrow 16\n");
         sb.append("give @s tipped_arrow[potion_contents={potion:\"minecraft:healing\"}] 16\n");
         sb.append("give @s firework_rocket[fireworks={flight_duration:1,explosions:[{shape:\"large_ball\",colors:[I;16711680,16753920],has_trail:true}]}] 32\n\n");
 
-        // 全37種のエンチャント本
-        sb.append("# 全37種カスタムエンチャント本\n");
+        // 全38種のエンチャント本
+        sb.append("# 全38種カスタムエンチャント本\n");
         for (CustomEnchant enchant : enchants) {
             sb.append("give @s enchanted_book[stored_enchantments={\"enhancedenchantbook:")
                     .append(enchant.getId()).append("\":")

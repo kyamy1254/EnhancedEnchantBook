@@ -5,7 +5,7 @@ settings-version: 4
 # ==============================================================================
 # EnhancedEnchantBook - カスタムエンチャント設定 (enchantments.yml)
 # ==============================================================================
-# 全26種類のカスタムエンチャントの有効化、最大レベル、パラメータ設定です。
+# 全38種類のカスタムエンチャントの有効化、最大レベル、パラメータ設定です。
 
 enchantments:
   # ----------------------------------------------------------------------------
@@ -389,6 +389,9 @@ enchantments:
     pull-distance-factor: 0.2
     pull-max-distance-speed: 5.0
     gliding-max-speed: 1.8
+    entity-damage: 2.0
+    entity-pull-speed: 1.8
+    item-hit-radius: 0.8
     sound: true
     particle-effect: true
 
@@ -450,5 +453,20 @@ enchantments:
     durability-every-n-arrows: 4
     arrow-lifetime-ticks: 80
     tool-protection: true
+    sound: true
+    particle-effect: true
+
+  acrobatics:
+    enabled: true
+    name: "アクロバット"
+    max-level: 3
+    tier: RARE
+    base-chance: 0.45
+    decay-per-block: 0.012
+    min-base-chance: 0.05
+    max-chance: 0.90
+    level-multiplier-lv1: 1.0
+    level-multiplier-lv2: 1.35
+    level-multiplier-lv3: 1.7
     sound: true
     particle-effect: true
