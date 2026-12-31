@@ -1,14 +1,20 @@
 # EnhancedEnchantBook アップデート・移行ガイド
 
-## 1.5.0 への更新
-サーバーを通常停止し、旧JARを `EnhancedEnchantBook-1.5.0.jar` へ交換して起動してください。
-- 既存の盾用「偏向 (`deflection`)」は自動的に「反射 (`reflection`)」へ移行されます。
-- 新規エンチャント7種（`reflection`, `light_shield`, `flight`, `health_boost`, `vein_mining`, `overload`, `grappler`）の定義および不足設定項目は、変更前バックアップを作成したうえで自動追加されます（管理者の独自設定は保持されます）。
-- 変更内容の詳細は [RELEASE_1.5.0.md](../releases/RELEASE_1.5.0.md) を参照してください。
+## 1.5.1 への更新
+サーバーを通常停止し、旧JARを `EnhancedEnchantBook-1.5.1.jar` へ交換して起動してください（Paper / Purpur **26.1.2・26.2・26.3・26.4（26.4.1）** 共通 JAR）。
+- 新規エンチャント「アクロバット (`acrobatics`)」および「グラップラー (`grappler`)」のエンティティ・アイテム引き寄せ用設定項目は、変更前バックアップを作成したうえで不足分のみ自動追加されます（管理者の独自設定は保持されます）。
+- 起動前 bootstrap によりデータパック（`pack.mcmeta` `max_format: [129, 0]`・全38種定義）が自動更新・有効化されるため、通常のサーバー起動のみで導入完了します。
+- 変更内容の詳細は [RELEASE_1.5.1.md](../releases/RELEASE_1.5.1.md) を参照してください。
 
 ---
 
 ## 過去のバージョン更新記録
+
+### 1.5.0 への更新
+サーバーを通常停止し、旧JARを `EnhancedEnchantBook-1.5.0.jar` へ交換して起動してください。
+- 既存の盾用「偏向 (`deflection`)」は自動的に「反射 (`reflection`)」へ移行されます。
+- 新規エンチャント7種（`reflection`, `light_shield`, `flight`, `health_boost`, `vein_mining`, `overload`, `grappler`）の定義および不足設定項目は、変更前バックアップを作成したうえで自動追加されます（管理者の独自設定は保持されます）。
+- 変更内容の詳細は [RELEASE_1.5.0.md](../releases/RELEASE_1.5.0.md) を参照してください。
 
 ### 1.2.2 への更新
 

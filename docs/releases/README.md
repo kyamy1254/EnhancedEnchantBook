@@ -1,10 +1,10 @@
 # リリースノート一覧
 
-EnhancedEnchantBook の各バージョンの変更履歴です。最新版の更新内容は [RELEASE_1.5.0.md](RELEASE_1.5.0.md) を参照してください。
+EnhancedEnchantBook の各バージョンの変更履歴です。最新版の更新内容は [RELEASE_1.5.1.md](RELEASE_1.5.1.md) を参照してください。
 
 | バージョン | 主な内容 | 詳細 |
 |---|---|---|
-| **1.5.1**（最新） | `acrobatics`（アクロバット）追加、グラップラーのエンティティ（軽微ダメージ）・アイテム引き寄せ対応、スーパーチャージ段階到達の青い粒子復活 | [RELEASE_1.5.1.md](RELEASE_1.5.1.md) |
+| **1.5.1**（最新） | `acrobatics`（アクロバット）追加、グラップラーのエンティティ（軽微ダメージ）・アイテム引き寄せ対応、スーパーチャージ段階到達の青い粒子復活、Minecraft 26.3 / 26.4（26.4.1）対応 | [RELEASE_1.5.1.md](RELEASE_1.5.1.md) |
 | **1.5.0** | `reflection` / `light_shield` / `flight` / `health_boost` / `vein_mining` / `overload` / `grappler` 追加、クロスボウバースト装填時一括先払い消費、`/eeb admin config` 設定管理コマンド群実装 | [RELEASE_1.5.0.md](RELEASE_1.5.0.md) |
 | **1.4.3** | エンチャント運用・互換性に関する不具合修正 | [RELEASE_1.4.3.md](RELEASE_1.4.3.md) |
 | **1.4.2** | 追い打ち・スーパーチャージ・反動・浮遊弾・バースト矢回収などの追加・修正 | [RELEASE_1.4.2.md](RELEASE_1.4.2.md) |
