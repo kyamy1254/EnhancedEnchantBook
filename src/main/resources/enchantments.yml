@@ -350,13 +350,12 @@ enchantments:
     target-upward-boost: 0.35
     gliding-max-multiplier: 0.5
     swimming-max-multiplier: 0.6
-    airborne-max-multiplier: 0.35
-    airborne-max-shots: 1
+    airborne-max-multiplier: 0.85
+    airborne-decay-factor: 0.4
+    airborne-max-shots: 3
     airborne-max-speed: 1.5
     airborne-max-upward-speed: 0.65
     self-recoil-cooldown-ticks: 15
-    jump-grace-ticks: 12
-    jump-grace-max-height: 2.0
     sound: true
     particle-effect: true
 

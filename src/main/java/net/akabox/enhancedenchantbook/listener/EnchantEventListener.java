@@ -75,8 +75,6 @@ public class EnchantEventListener implements Listener {
     private final Map<UUID, Integer> bowDrawStart = new HashMap<>();
     private final Map<UUID, Integer> recoilAirborneShots = new HashMap<>();
     private final Map<UUID, Integer> recoilLastSelfTick = new HashMap<>();
-    private final Map<UUID, Integer> recoilAirborneStartTick = new HashMap<>();
-    private final Set<UUID> recoilUsedSinceGround = new HashSet<>();
     private final Set<UUID> recoilGlidedOrFlewSinceGround = new HashSet<>();
     private static final int RECOIL_LAUNCH_GROUND_GRACE_TICKS = 4;
     private org.bukkit.scheduler.BukkitTask pickupSoundTask;
@@ -1056,37 +1054,23 @@ public class EnchantEventListener implements Listener {
                     boolean flying = player.isFlying();
                     boolean inWater = player.isInWater();
                     boolean grounded = player.isOnGround() && !gliding && !flying;
-                    boolean jumpGrace = false;
-                    if (!grounded && !gliding && !flying && !inWater
-                            && !recoilUsedSinceGround.contains(uuid)
-                            && !recoilGlidedOrFlewSinceGround.contains(uuid)
-                            && shots == 0) {
-                        int graceTicks = rc.getJumpGraceTicks();
-                        double graceMaxHeight = rc.getJumpGraceMaxHeight();
-                        Integer startTick = recoilAirborneStartTick.get(uuid);
-                        int airborneTicks = startTick != null ? Math.max(0, currentTick - startTick) : 0;
-                        double heightAboveGround = measureHeightAboveGround(player, graceMaxHeight);
-                        jumpGrace = RecoilEnchant.isEligibleForJumpGrace(
-                                false, false, false, false,
-                                false, false, shots,
-                                ticksSince, rc.getSelfRecoilCooldownTicks(),
-                                airborneTicks, heightAboveGround, player.getFallDistance(),
-                                graceTicks, graceMaxHeight
-                        );
-                    }
-                    boolean effectiveGrounded = grounded || jumpGrace;
+                    // エリトラ滑空・飛行解除直後は空中1回目(100%)を悪用できないよう 2回目扱い(shots >= 1) とする
+                    int effectiveShots = (!grounded && !inWater && recoilGlidedOrFlewSinceGround.contains(uuid))
+                            ? Math.max(1, shots)
+                            : shots;
                     RecoilEnchant.SelfRecoilResult result = RecoilEnchant.calculateSelfRecoil(
                             player.getVelocity(),
                             event.getProjectile().getVelocity(),
                             rc.getForceMultiplier(lvl) * force,
-                            effectiveGrounded,
+                            grounded,
                             gliding,
                             inWater,
-                            shots,
+                            effectiveShots,
                             ticksSince,
                             rc.getGlidingMaxMultiplier(),
                             rc.getSwimmingMaxMultiplier(),
                             rc.getAirborneMaxMultiplier(),
+                            rc.getAirborneDecayFactor(),
                             rc.getAirborneMaxShots(),
                             rc.getAirborneMaxSpeed(),
                             rc.getAirborneMaxUpwardSpeed(),
@@ -1100,7 +1084,6 @@ public class EnchantEventListener implements Listener {
                     if (result.applied()) {
                         player.setVelocity(result.velocity());
                         recoilLastSelfTick.put(uuid, currentTick);
-                        recoilUsedSinceGround.add(uuid);
                         if (sound("recoil")) playSound(player, player.getLocation(), Sound.ENTITY_TNT_PRIMED, 0.4f, 1.5f);
                     }
                 }
@@ -1282,58 +1265,28 @@ public class EnchantEventListener implements Listener {
                 || event.getFrom().distanceSquared(event.getTo()) > 0.0001)) stopFelling(player);
     }
 
-    /** プレイヤーの接地・離地・滑空・飛行状態を追跡し、反動の小ジャンプ猶予と空中回数リセットを正確に管理する。 */
+    /** プレイヤーの接地・滑空・飛行状態を追跡し、着地時の空中回数リセットを正確に管理する。 */
     private void updateRecoilGroundState(Player player) {
         UUID uuid = player.getUniqueId();
         int now = Bukkit.getCurrentTick();
         if (player.isGliding() || player.isFlying()) {
             recoilGlidedOrFlewSinceGround.add(uuid);
-            recoilAirborneStartTick.putIfAbsent(uuid, now);
             return;
         }
         if (player.isOnGround() || player.isInWater() || player.isClimbing()) {
-            recoilAirborneStartTick.remove(uuid);
             recoilGlidedOrFlewSinceGround.remove(uuid);
-            recoilAirborneShots.remove(uuid);
             Integer lastSelf = recoilLastSelfTick.get(uuid);
+            // 発射直後の遅延接地パケットで空中回数が誤リセットされないよう短い猶予を設ける
             if (lastSelf == null || now - lastSelf >= RECOIL_LAUNCH_GROUND_GRACE_TICKS) {
-                recoilUsedSinceGround.remove(uuid);
+                recoilAirborneShots.remove(uuid);
             }
-            return;
         }
-        recoilAirborneStartTick.putIfAbsent(uuid, now);
     }
 
     private void clearRecoilState(UUID uuid) {
         recoilAirborneShots.remove(uuid);
         recoilLastSelfTick.remove(uuid);
-        recoilAirborneStartTick.remove(uuid);
-        recoilUsedSinceGround.remove(uuid);
         recoilGlidedOrFlewSinceGround.remove(uuid);
-    }
-
-    /** プレイヤー足元当たり判定の中央および4隅から真下へレイキャストし、地表までの最短距離を計測する。 */
-    private static double measureHeightAboveGround(Player player, double maxCheckDistance) {
-        Location base = player.getLocation();
-        World world = base.getWorld();
-        if (world == null) {
-            return Double.POSITIVE_INFINITY;
-        }
-        double queryDist = Math.max(0.5, maxCheckDistance) + 0.25;
-        double best = Double.POSITIVE_INFINITY;
-        double[][] offsets = {{0.0, 0.0}, {0.28, 0.28}, {0.28, -0.28}, {-0.28, 0.28}, {-0.28, -0.28}};
-        Vector down = new Vector(0.0, -1.0, 0.0);
-        for (double[] off : offsets) {
-            Location origin = base.clone().add(off[0], 0.05, off[1]);
-            RayTraceResult hit = world.rayTraceBlocks(origin, down, queryDist, FluidCollisionMode.NEVER, true);
-            if (hit != null && hit.getHitPosition() != null) {
-                double dist = Math.max(0.0, base.getY() - hit.getHitPosition().getY());
-                if (dist < best) {
-                    best = dist;
-                }
-            }
-        }
-        return best;
     }
 
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
@@ -1569,8 +1522,6 @@ public class EnchantEventListener implements Listener {
         lastMineClicks.clear();
         recoilAirborneShots.clear();
         recoilLastSelfTick.clear();
-        recoilAirborneStartTick.clear();
-        recoilUsedSinceGround.clear();
         recoilGlidedOrFlewSinceGround.clear();
     }
 

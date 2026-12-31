@@ -25,10 +25,9 @@ public final class ConfigValidator {
                 if(key.endsWith("parry-window-ticks")) {min=1;max=40;}
                 if(key.endsWith("cooldown-ticks")) {min=1;max=12000;}
                 if(key.endsWith("self-recoil-cooldown-ticks")) {min=0;max=200;}
-                if(key.endsWith("jump-grace-ticks")) {min=0;max=40;}
-                if(key.endsWith("jump-grace-max-height")) {min=0;max=6;}
                 if(key.endsWith("airborne-max-shots")) {min=0;max=10;}
                 if(key.endsWith("airborne-max-multiplier")) {min=0;max=10;}
+                if(key.endsWith("airborne-decay-factor")) {min=0.05;max=1;}
                 if(key.contains("tier-base-price")) {min=1;max=64;}
                 if(key.contains("tier-max-uses")) {min=1;max=64;}
                 if(key.endsWith("extra-ammo-per-volley") || key.endsWith("extra-durability-per-volley")) {min=0;max=64;}

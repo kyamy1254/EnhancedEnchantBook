@@ -73,109 +73,56 @@ public class RecoilEnchant extends CustomEnchant {
                 .getDouble("enchantments.recoil.swimming-max-multiplier", 0.6);
     }
 
-    /** 非滑空の空中射撃時の最大反動倍率を返す（デフォルト0.35）。 */
+    /** 非滑空の空中2回目以降の基準反動倍率上限を返す（デフォルト0.85、回数ごとにさらに減衰）。 */
     public double getAirborneMaxMultiplier() {
-        if (plugin == null || plugin.getConfigManager() == null) return 0.35;
+        if (plugin == null || plugin.getConfigManager() == null) return 0.85;
         return plugin.getConfigManager().getEnchantmentsConfig()
-                .getDouble("enchantments.recoil.airborne-max-multiplier", 0.35);
+                .getDouble("enchantments.recoil.airborne-max-multiplier", 0.85);
     }
 
-    /** 着地までに空中で反動推進を発動できる最大回数を返す（デフォルト1）。 */
+    /** 空中2回目以降の1回ごとの減衰係数を返す（2回目=decay, 3回目=decay^2...、デフォルト0.4）。 */
+    public double getAirborneDecayFactor() {
+        if (plugin == null || plugin.getConfigManager() == null) return 0.4;
+        return plugin.getConfigManager().getEnchantmentsConfig()
+                .getDouble("enchantments.recoil.airborne-decay-factor", 0.4);
+    }
+
+    /** 着地までに空中で反動推進を発動できる最大回数を返す（1回目は通常、2回目以降段階減衰、デフォルト3）。 */
     public int getAirborneMaxShots() {
-        if (plugin == null || plugin.getConfigManager() == null) return 1;
+        if (plugin == null || plugin.getConfigManager() == null) return 3;
         return Math.max(0, plugin.getConfigManager().getEnchantmentsConfig()
-                .getInt("enchantments.recoil.airborne-max-shots", 1));
+                .getInt("enchantments.recoil.airborne-max-shots", 3));
     }
 
-    /** 空中・滑空・水中での反動適用後の合成速度上限を返す（デフォルト1.5）。 */
+    /** 空中2回目以降・滑空・水中での反動適用後の合成速度上限を返す（デフォルト1.5）。 */
     public double getAirborneMaxSpeed() {
         if (plugin == null || plugin.getConfigManager() == null) return 1.5;
         return plugin.getConfigManager().getEnchantmentsConfig()
                 .getDouble("enchantments.recoil.airborne-max-speed", 1.5);
     }
 
-    /** 空中・滑空での反動適用後の上向き(Y)速度上限を返す（デフォルト0.65）。 */
+    /** 空中2回目以降・滑空での反動適用後の上向き(Y)速度上限基準を返す（デフォルト0.65、回数ごとにさらに減衰）。 */
     public double getAirborneMaxUpwardSpeed() {
         if (plugin == null || plugin.getConfigManager() == null) return 0.65;
         return plugin.getConfigManager().getEnchantmentsConfig()
                 .getDouble("enchantments.recoil.airborne-max-upward-speed", 0.65);
     }
 
-    /** 空中・滑空での自機反動推進の再発動クールダウン(tick)を返す（デフォルト15）。 */
+    /** 空中2回目以降・滑空での自機反動推進の再発動クールダウン(tick)を返す（デフォルト15）。 */
     public int getSelfRecoilCooldownTicks() {
         if (plugin == null || plugin.getConfigManager() == null) return 15;
         return Math.max(0, plugin.getConfigManager().getEnchantmentsConfig()
                 .getInt("enchantments.recoil.self-recoil-cooldown-ticks", 15));
     }
 
-    /** 小ジャンプ／段差降り直後の通常反動猶予時間(tick)を返す（0で無効・デフォルト12）。 */
-    public int getJumpGraceTicks() {
-        if (plugin == null || plugin.getConfigManager() == null) return 12;
-        return Math.max(0, plugin.getConfigManager().getEnchantmentsConfig()
-                .getInt("enchantments.recoil.jump-grace-ticks", 12));
-    }
-
-    /** 小ジャンプ猶予を認める地表からの最大高さ・落下距離上限（ブロック・デフォルト2.0）。 */
-    public double getJumpGraceMaxHeight() {
-        if (plugin == null || plugin.getConfigManager() == null) return 2.0;
-        return Math.max(0.0, plugin.getConfigManager().getEnchantmentsConfig()
-                .getDouble("enchantments.recoil.jump-grace-max-height", 2.0));
-    }
-
-    /**
-     * 非接地状態の射撃が「通常の小ジャンプ／ロケットジャンプ猶予」に該当するかを純粋判定する。
-     * 着地後に未発動・滑空/飛行履歴なし・クールダウン経過・落下距離上限以内であり、
-     * かつ「離地後 jumpGraceTicks 以内」または「地表からの高さが jumpGraceMaxHeight 以内」の場合に true を返す。
-     */
-    public static boolean isEligibleForJumpGrace(
-            boolean grounded,
-            boolean gliding,
-            boolean flying,
-            boolean inWater,
-            boolean usedSelfRecoilSinceGround,
-            boolean glidedOrFlewSinceGround,
-            int airborneShots,
-            int ticksSinceLastSelfRecoil,
-            int selfRecoilCooldownTicks,
-            int airborneTicks,
-            double heightAboveGround,
-            double fallDistance,
-            int jumpGraceTicks,
-            double jumpGraceMaxHeight
-    ) {
-        if (grounded || gliding || flying || inWater) {
-            return false;
-        }
-        if (usedSelfRecoilSinceGround || glidedOrFlewSinceGround) {
-            return false;
-        }
-        if (airborneShots > 0) {
-            return false;
-        }
-        if (ticksSinceLastSelfRecoil < Math.max(0, selfRecoilCooldownTicks)) {
-            return false;
-        }
-        if (jumpGraceTicks <= 0 && jumpGraceMaxHeight <= 0.0) {
-            return false;
-        }
-        double safeMaxHeight = Math.max(0.0, jumpGraceMaxHeight);
-        if (!Double.isFinite(fallDistance) || fallDistance < 0.0 || fallDistance > safeMaxHeight) {
-            return false;
-        }
-        boolean withinTicks = jumpGraceTicks > 0 && airborneTicks >= 0 && airborneTicks <= jumpGraceTicks;
-        boolean withinHeight = safeMaxHeight > 0.0
-                && Double.isFinite(heightAboveGround)
-                && heightAboveGround >= 0.0
-                && heightAboveGround <= safeMaxHeight;
-        return withinTicks || withinHeight;
-    }
-
     /** 自機反動計算結果（適用後速度・更新後空中回数・発動有無）。 */
     public record SelfRecoilResult(Vector velocity, int nextAirborneShots, boolean applied) {}
 
     /**
-     * 射手の状態（地上／エリトラ滑空／水中／非滑空空中）および連続回数・クールダウン・速度上限を考慮して
+     * 射手の状態（地上／エリトラ滑空／水中／非滑空空中）および連続回数・段階減衰・クールダウン・速度上限を考慮して
      * 自機反動ベクトルを純粋計算する。
+     * - 地上または空中1回目（shots == 0）は減衰なしの通常反動を適用し、nextAirborneShots を 1 に進める。
+     * - 空中2回目以降（shots >= 1）は回数を重ねるごとに decay^shots で段階減衰させ、上限回数以降は遮断する。
      */
     public static SelfRecoilResult calculateSelfRecoil(
             Vector currentVelocity,
@@ -189,6 +136,7 @@ public class RecoilEnchant extends CustomEnchant {
             double glidingMaxMultiplier,
             double swimmingMaxMultiplier,
             double airborneMaxMultiplier,
+            double airborneDecayFactor,
             int airborneMaxShots,
             double airborneMaxSpeed,
             double airborneMaxUpwardSpeed,
@@ -205,14 +153,10 @@ public class RecoilEnchant extends CustomEnchant {
 
         Vector recoilDir = projectileVelocity.clone().normalize().multiply(-1);
 
-        // 1. 地上（非滑空・非水中）: 回数リセットし通常倍率で反動適用（過大速度安全上限 2.5）
+        // 1. 地上（非滑空・非水中）: 通常倍率で反動適用（安全上限 2.5）。そのまま空へ飛び出した場合に備え 1回目(shots=1) を記録。
         if (grounded && !gliding && !inWater) {
-            Vector next = safeCurrent.clone().add(recoilDir.multiply(baseMultiplier));
-            double groundCap = Math.max(2.5, safeCurrent.length());
-            if (next.length() > groundCap && next.lengthSquared() > 1e-9) {
-                next.normalize().multiply(groundCap);
-            }
-            return new SelfRecoilResult(next, 0, true);
+            Vector next = applyGroundRecoil(safeCurrent, recoilDir, baseMultiplier);
+            return new SelfRecoilResult(next, 1, true);
         }
 
         // 2. エリトラ滑空: クールダウン・滑空上限・Y/3D速度上限を適用し、滑空解除回避を防ぐため空中回数も消費済みにする
@@ -225,7 +169,7 @@ public class RecoilEnchant extends CustomEnchant {
                 return new SelfRecoilResult(safeCurrent, safeShots, false);
             }
             Vector next = applyClampedAirRecoil(safeCurrent, recoilDir, mult, airborneMaxSpeed, airborneMaxUpwardSpeed);
-            int nextShots = Math.max(safeShots, Math.max(0, airborneMaxShots));
+            int nextShots = Math.max(safeShots + 1, Math.max(1, airborneMaxShots));
             return new SelfRecoilResult(next, nextShots, true);
         }
 
@@ -243,16 +187,44 @@ public class RecoilEnchant extends CustomEnchant {
             return new SelfRecoilResult(next, 0, true);
         }
 
-        // 4. 非滑空の空中: 回数上限・クールダウン・空中ナーフ倍率・Y/3D速度上限を適用
-        if (safeShots >= Math.max(0, airborneMaxShots) || ticksSinceLastSelfRecoil < selfRecoilCooldownTicks) {
+        // 4. 非滑空の空中: 回数上限チェック
+        int maxShots = Math.max(0, airborneMaxShots);
+        if (safeShots >= maxShots) {
             return new SelfRecoilResult(safeCurrent, safeShots, false);
         }
-        double mult = Math.min(baseMultiplier, airborneMaxMultiplier);
+
+        // 4a. 空中1回目 (shots == 0): 小ジャンプや段差降り等でナーフされないよう通常反動を適用
+        if (safeShots == 0) {
+            Vector next = applyGroundRecoil(safeCurrent, recoilDir, baseMultiplier);
+            return new SelfRecoilResult(next, 1, true);
+        }
+
+        // 4b. 空中2回目以降 (shots >= 1): クールダウンと回数に応じた段階減衰（2回目=decay, 3回目=decay^2...）を適用
+        if (ticksSinceLastSelfRecoil < selfRecoilCooldownTicks) {
+            return new SelfRecoilResult(safeCurrent, safeShots, false);
+        }
+        double decay = Double.isFinite(airborneDecayFactor)
+                ? Math.max(0.05, Math.min(1.0, airborneDecayFactor))
+                : 0.4;
+        double shotScale = Math.pow(decay, safeShots);
+        double capScale = Math.pow(decay, safeShots - 1);
+        double effectiveMaxMult = Math.max(0.0, airborneMaxMultiplier) * capScale;
+        double effectiveMaxUpward = Math.max(0.0, airborneMaxUpwardSpeed) * capScale;
+        double mult = Math.min(baseMultiplier * shotScale, effectiveMaxMult);
         if (!Double.isFinite(mult) || mult <= 0.01) {
             return new SelfRecoilResult(safeCurrent, safeShots, false);
         }
-        Vector next = applyClampedAirRecoil(safeCurrent, recoilDir, mult, airborneMaxSpeed, airborneMaxUpwardSpeed);
+        Vector next = applyClampedAirRecoil(safeCurrent, recoilDir, mult, airborneMaxSpeed, effectiveMaxUpward);
         return new SelfRecoilResult(next, safeShots + 1, true);
+    }
+
+    private static Vector applyGroundRecoil(Vector currentVelocity, Vector recoilDir, double multiplier) {
+        Vector next = currentVelocity.clone().add(recoilDir.clone().multiply(multiplier));
+        double groundCap = Math.max(2.5, currentVelocity.length());
+        if (next.length() > groundCap && next.lengthSquared() > 1e-9) {
+            next.normalize().multiply(groundCap);
+        }
+        return next;
     }
 
     private static Vector applyClampedAirRecoil(Vector currentVelocity, Vector recoilDir, double multiplier,

@@ -408,12 +408,16 @@ public final class ConfigDescriptions {
                     "[" + enchantLabel + "] Maximum recoil multiplier while swimming."
             );
             case "airborne-max-multiplier" -> new LocalizedText(
-                    "[" + enchantLabel + "] 非滑空の空中射撃時の自機反動倍率上限。",
-                    "[" + enchantLabel + "] Maximum self-recoil multiplier while airborne (not gliding)."
+                    "[" + enchantLabel + "] 非滑空の空中2回目以降の基準反動倍率上限（回数ごとにさらに減衰）。",
+                    "[" + enchantLabel + "] Base maximum self-recoil multiplier from the 2nd airborne shot onward (decays per shot)."
+            );
+            case "airborne-decay-factor" -> new LocalizedText(
+                    "[" + enchantLabel + "] 空中2回目以降の1回ごとの減衰係数（例: 0.4 → 2回目40%, 3回目16%）。",
+                    "[" + enchantLabel + "] Per-shot decay factor starting from the 2nd airborne shot (e.g. 0.4 -> 40%, 16%)."
             );
             case "airborne-max-shots" -> new LocalizedText(
-                    "[" + enchantLabel + "] 着地までに空中で反動推進を発動できる最大回数。",
-                    "[" + enchantLabel + "] Maximum airborne self-recoil activations allowed before landing."
+                    "[" + enchantLabel + "] 着地までに空中で反動推進を発動できる合計回数（1回目は通常、2回目以降段階減衰）。",
+                    "[" + enchantLabel + "] Total airborne self-recoil activations allowed before landing (1st full, 2nd+ progressively nerfed)."
             );
             case "airborne-max-speed" -> new LocalizedText(
                     "[" + enchantLabel + "] 空中・滑空・水中での反動適用後の合成速度上限。",
@@ -424,16 +428,8 @@ public final class ConfigDescriptions {
                     "[" + enchantLabel + "] Maximum upward (Y) velocity cap after airborne/gliding self-recoil."
             );
             case "self-recoil-cooldown-ticks" -> new LocalizedText(
-                    "[" + enchantLabel + "] 空中・滑空での自機反動推進の再発動クールダウン（tick）。",
-                    "[" + enchantLabel + "] Cooldown ticks between airborne/gliding self-recoil triggers."
-            );
-            case "jump-grace-ticks" -> new LocalizedText(
-                    "[" + enchantLabel + "] 離地後このtick以内の初回射撃を小ジャンプ猶予として通常反動扱いにする（0で無効）。",
-                    "[" + enchantLabel + "] Ticks after leaving ground during which the first shot receives full ground recoil (0 to disable)."
-            );
-            case "jump-grace-max-height" -> new LocalizedText(
-                    "[" + enchantLabel + "] 小ジャンプ猶予を認める地表からの最大高さ・落下距離上限（ブロック）。",
-                    "[" + enchantLabel + "] Maximum height above ground and fall distance (blocks) eligible for jump-grace recoil."
+                    "[" + enchantLabel + "] 空中2回目以降・滑空での自機反動推進の再発動クールダウン（tick）。",
+                    "[" + enchantLabel + "] Cooldown ticks between airborne (2nd+) / gliding self-recoil triggers."
             );
             case "max-range" -> new LocalizedText(
                     "[" + enchantLabel + "] Lv1基準の最大射程（ブロック）。",
