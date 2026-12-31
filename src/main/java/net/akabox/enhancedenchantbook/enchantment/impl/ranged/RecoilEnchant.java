@@ -108,6 +108,68 @@ public class RecoilEnchant extends CustomEnchant {
                 .getInt("enchantments.recoil.self-recoil-cooldown-ticks", 15));
     }
 
+    /** 小ジャンプ／段差降り直後の通常反動猶予時間(tick)を返す（0で無効・デフォルト12）。 */
+    public int getJumpGraceTicks() {
+        if (plugin == null || plugin.getConfigManager() == null) return 12;
+        return Math.max(0, plugin.getConfigManager().getEnchantmentsConfig()
+                .getInt("enchantments.recoil.jump-grace-ticks", 12));
+    }
+
+    /** 小ジャンプ猶予を認める地表からの最大高さ・落下距離上限（ブロック・デフォルト2.0）。 */
+    public double getJumpGraceMaxHeight() {
+        if (plugin == null || plugin.getConfigManager() == null) return 2.0;
+        return Math.max(0.0, plugin.getConfigManager().getEnchantmentsConfig()
+                .getDouble("enchantments.recoil.jump-grace-max-height", 2.0));
+    }
+
+    /**
+     * 非接地状態の射撃が「通常の小ジャンプ／ロケットジャンプ猶予」に該当するかを純粋判定する。
+     * 着地後に未発動・滑空/飛行履歴なし・クールダウン経過・落下距離上限以内であり、
+     * かつ「離地後 jumpGraceTicks 以内」または「地表からの高さが jumpGraceMaxHeight 以内」の場合に true を返す。
+     */
+    public static boolean isEligibleForJumpGrace(
+            boolean grounded,
+            boolean gliding,
+            boolean flying,
+            boolean inWater,
+            boolean usedSelfRecoilSinceGround,
+            boolean glidedOrFlewSinceGround,
+            int airborneShots,
+            int ticksSinceLastSelfRecoil,
+            int selfRecoilCooldownTicks,
+            int airborneTicks,
+            double heightAboveGround,
+            double fallDistance,
+            int jumpGraceTicks,
+            double jumpGraceMaxHeight
+    ) {
+        if (grounded || gliding || flying || inWater) {
+            return false;
+        }
+        if (usedSelfRecoilSinceGround || glidedOrFlewSinceGround) {
+            return false;
+        }
+        if (airborneShots > 0) {
+            return false;
+        }
+        if (ticksSinceLastSelfRecoil < Math.max(0, selfRecoilCooldownTicks)) {
+            return false;
+        }
+        if (jumpGraceTicks <= 0 && jumpGraceMaxHeight <= 0.0) {
+            return false;
+        }
+        double safeMaxHeight = Math.max(0.0, jumpGraceMaxHeight);
+        if (!Double.isFinite(fallDistance) || fallDistance < 0.0 || fallDistance > safeMaxHeight) {
+            return false;
+        }
+        boolean withinTicks = jumpGraceTicks > 0 && airborneTicks >= 0 && airborneTicks <= jumpGraceTicks;
+        boolean withinHeight = safeMaxHeight > 0.0
+                && Double.isFinite(heightAboveGround)
+                && heightAboveGround >= 0.0
+                && heightAboveGround <= safeMaxHeight;
+        return withinTicks || withinHeight;
+    }
+
     /** 自機反動計算結果（適用後速度・更新後空中回数・発動有無）。 */
     public record SelfRecoilResult(Vector velocity, int nextAirborneShots, boolean applied) {}
 

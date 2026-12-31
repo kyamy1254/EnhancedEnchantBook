@@ -427,6 +427,14 @@ public final class ConfigDescriptions {
                     "[" + enchantLabel + "] 空中・滑空での自機反動推進の再発動クールダウン（tick）。",
                     "[" + enchantLabel + "] Cooldown ticks between airborne/gliding self-recoil triggers."
             );
+            case "jump-grace-ticks" -> new LocalizedText(
+                    "[" + enchantLabel + "] 離地後このtick以内の初回射撃を小ジャンプ猶予として通常反動扱いにする（0で無効）。",
+                    "[" + enchantLabel + "] Ticks after leaving ground during which the first shot receives full ground recoil (0 to disable)."
+            );
+            case "jump-grace-max-height" -> new LocalizedText(
+                    "[" + enchantLabel + "] 小ジャンプ猶予を認める地表からの最大高さ・落下距離上限（ブロック）。",
+                    "[" + enchantLabel + "] Maximum height above ground and fall distance (blocks) eligible for jump-grace recoil."
+            );
             case "max-range" -> new LocalizedText(
                     "[" + enchantLabel + "] Lv1基準の最大射程（ブロック）。",
                     "[" + enchantLabel + "] Base maximum grapple range at Lv1 (blocks)."

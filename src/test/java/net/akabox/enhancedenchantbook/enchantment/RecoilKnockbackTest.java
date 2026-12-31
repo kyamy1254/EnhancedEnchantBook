@@ -141,4 +141,68 @@ class RecoilKnockbackTest {
         assertEquals(0, water.nextAirborneShots());
         assertEquals(0.6, water.velocity().getX(), 1e-6);
     }
+
+    @Test
+    @DisplayName("小ジャンプ・段差降り・低空跳躍の初回射撃はジャンプ猶予により通常反動が適用される")
+    void smallJumpAndLowHopAreEligibleForJumpGrace() {
+        // 通常の小ジャンプ（離地3tick・地上高0.9m・落下0m）
+        assertTrue(RecoilEnchant.isEligibleForJumpGrace(
+                false, false, false, false,
+                false, false, 0, 100, 15,
+                3, 0.9, 0.0, 12, 2.0
+        ));
+        // 橋や段差の端からのジャンプ直後（地上高30mでも離地4tick・落下0.3mなら猶予対象）
+        assertTrue(RecoilEnchant.isEligibleForJumpGrace(
+                false, false, false, false,
+                false, false, 0, 100, 15,
+                4, 30.0, 0.3, 12, 2.0
+        ));
+        // 反重力ブーツ等での低空ホップ（離地18tickでも地上高1.8m・落下0mなら猶予対象）
+        assertTrue(RecoilEnchant.isEligibleForJumpGrace(
+                false, false, false, false,
+                false, false, 0, 100, 15,
+                18, 1.8, 0.0, 12, 2.0
+        ));
+    }
+
+    @Test
+    @DisplayName("ジャンプ猶予は連続空中飛行・高所落下・滑空解除・クールダウン中の悪用を確実に防ぐ")
+    void jumpGraceBlocksMidAirChainingHighFallAndPostGlide() {
+        // 着地後に既に反動発動済み → 2発目は猶予不可
+        assertFalse(RecoilEnchant.isEligibleForJumpGrace(
+                false, false, false, false,
+                true, false, 0, 100, 15,
+                3, 0.9, 0.0, 12, 2.0
+        ));
+        // エリトラ滑空や飛行を経由して解除した直後 → 猶予不可
+        assertFalse(RecoilEnchant.isEligibleForJumpGrace(
+                false, false, false, false,
+                false, true, 0, 100, 15,
+                3, 0.9, 0.0, 12, 2.0
+        ));
+        // 高所落下中（地表1mでも落下距離6m）→ 猶予不可
+        assertFalse(RecoilEnchant.isEligibleForJumpGrace(
+                false, false, false, false,
+                false, false, 0, 100, 15,
+                30, 1.0, 6.0, 12, 2.0
+        ));
+        // クールダウン未満 → 猶予不可
+        assertFalse(RecoilEnchant.isEligibleForJumpGrace(
+                false, false, false, false,
+                false, false, 0, 5, 15,
+                3, 0.9, 0.0, 12, 2.0
+        ));
+        // 空中回数消費済み → 猶予不可
+        assertFalse(RecoilEnchant.isEligibleForJumpGrace(
+                false, false, false, false,
+                false, false, 1, 100, 15,
+                3, 0.9, 0.0, 12, 2.0
+        ));
+        // 猶予設定が0で無効化されている場合 → 猶予不可
+        assertFalse(RecoilEnchant.isEligibleForJumpGrace(
+                false, false, false, false,
+                false, false, 0, 100, 15,
+                2, 0.5, 0.0, 0, 0.0
+        ));
+    }
 }
