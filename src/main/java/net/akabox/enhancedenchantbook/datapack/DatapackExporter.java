@@ -17,7 +17,7 @@ import java.util.Locale;
 import java.util.logging.Logger;
 
 /**
- * Minecraft 26.1.2 / 26.2 向けデータパック自動エクスポートクラス
+ * Minecraft 26.1.2 - 26.4 向けデータパック自動エクスポートクラス
  * - カスタムエンチャント (enhancedenchantbook:*)
  * - 厳格なアイテムタグ定義 (誤付与の完全防止)
  */
@@ -62,14 +62,14 @@ public class DatapackExporter {
             return;
         }
 
-        // 1. pack.mcmeta: 26.1.2 (101.0) through 26.2 (107.1).
+        // 1. pack.mcmeta: 26.1.2 (101.0) through 26.4 / 26.4.1 (129.0).
         File packMetaFile = new File(datapackDir, "pack.mcmeta");
         String packMetaContent = """
                 {
                   "pack": {
                     "pack_format": 101,
                     "min_format": [101, 0],
-                    "max_format": [107, 1],
+                    "max_format": [129, 0],
                     "description": "EnhancedEnchantBook Custom Enchantments Datapack"
                   }
                 }

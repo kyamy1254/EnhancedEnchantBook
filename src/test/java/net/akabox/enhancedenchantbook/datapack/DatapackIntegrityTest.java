@@ -56,13 +56,14 @@ class DatapackIntegrityTest {
         }
     }
 
-    @Test void metadataCoversBothSupportedVersions() throws IOException {
+    @Test void metadataCoversSupportedVersions() throws IOException {
         var exporter = exporter(new YamlConfiguration(), new YamlConfiguration());
         exporter.exportDatapack();
         var pack = json(exporter, "pack.mcmeta").getAsJsonObject("pack");
         assertEquals(101, pack.getAsJsonArray("min_format").get(0).getAsInt());
-        assertEquals(107, pack.getAsJsonArray("max_format").get(0).getAsInt());
-        assertEquals(1, pack.getAsJsonArray("max_format").get(1).getAsInt());
+        assertEquals(0, pack.getAsJsonArray("min_format").get(1).getAsInt());
+        assertEquals(129, pack.getAsJsonArray("max_format").get(0).getAsInt());
+        assertEquals(0, pack.getAsJsonArray("max_format").get(1).getAsInt());
     }
 
     @Test void onlyCurrentDefinitionsAreProducedDespiteUnusedConfiguration() throws IOException {

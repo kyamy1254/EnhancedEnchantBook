@@ -106,4 +106,20 @@ class DeflectionProjectilesTest {
     void nullReturnsOther() {
         assertEquals(DeflectionProjectiles.DeflectedType.OTHER, DeflectionProjectiles.classify(null));
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void classifiesIceBallWhenAvailableOn264Plus() throws Exception {
+        Class<?> iceBallClass;
+        try {
+            iceBallClass = Class.forName("org.bukkit.entity.IceBall");
+        } catch (ClassNotFoundException ignored) {
+            // Paper 26.1.2〜26.3 では IceBall 未定義のため通常 Projectile が OTHER になることのみ検証
+            Projectile generic = OfflineFixtures.proxy(Projectile.class, (name, args) -> null);
+            assertEquals(DeflectionProjectiles.DeflectedType.OTHER, DeflectionProjectiles.classify(generic));
+            return;
+        }
+        Projectile iceBall = OfflineFixtures.proxy((Class<Projectile>) iceBallClass, (name, args) -> null);
+        assertEquals(DeflectionProjectiles.DeflectedType.ICE_BALL, DeflectionProjectiles.classify(iceBall));
+    }
 }

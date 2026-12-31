@@ -47,6 +47,13 @@ public class SmeltingTouchEnchant extends CustomEnchant {
         SMELT_MAP.put(Material.DARK_OAK_LOG, Material.CHARCOAL);
         SMELT_MAP.put(Material.MANGROVE_LOG, Material.CHARCOAL);
         SMELT_MAP.put(Material.CHERRY_LOG, Material.CHARCOAL);
+        SMELT_MAP.put(Material.PALE_OAK_LOG, Material.CHARCOAL);
+        // Minecraft 26.3+ ポプラ原木（共通JAR互換のため動的解決）
+        try {
+            SMELT_MAP.put(Material.valueOf("POPLAR_LOG"), Material.CHARCOAL);
+        } catch (IllegalArgumentException ignored) {
+            // 26.1.2 / 26.2 では未存在のためスキップ
+        }
     }
 
     public SmeltingTouchEnchant(EnhancedEnchantBookPlugin plugin) {

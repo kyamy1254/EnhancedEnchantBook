@@ -1,6 +1,6 @@
 # EnhancedEnchantBook 1.5.1
 
-Paper / Purpur **26.1.2・26.2**、Java **25** 向けの強化・カスタムエンチャントプラグインです。  
+Paper / Purpur **26.1.2・26.2・26.3・26.4（26.4.1含む）**、Java **25** 向けの強化・カスタムエンチャントプラグインです。  
 **全38種類のカスタムエンチャント**、バニラエンチャントの限界突破、金床合成・抽出、GUIカタログ、エンチャント台／司書取引／戦利品対応、およびゲーム内設定管理コマンドを提供します。
 
 ---
@@ -52,12 +52,14 @@ Paper / Purpur **26.1.2・26.2**、Java **25** 向けの強化・カスタムエ
 # ビルド・単体テスト実行・JARパッケージ生成
 .\mvnw.cmd clean package
 
-# Paper 26.1.2 / 26.2 API 互換検証
+# Paper 26.1.2 / 26.2 / 26.3 / 26.4 API 互換検証
 .\mvnw.cmd verify
 .\mvnw.cmd "-Dpaper-api.version=26.2.build.133-stable" verify
+.\mvnw.cmd "-Dpaper-api.version=26.3.build.278-stable" verify
+.\mvnw.cmd "-Dpaper-api.version=26.4.1.build.94-beta" verify
 ```
 
-共通JARは Paper 26.1.2 API を基準にビルドされます。自動統合テストハーネスの実行手順は [実サーバー統合テストガイド](integration/README.md) を参照してください。
+共通JARは Paper 26.1.2 API を基準にビルドされ、26.1.2〜26.4.1 でそのまま動作します。自動統合テストハーネスの実行手順は [実サーバー統合テストガイド](integration/README.md) を参照してください。
 
 ---
 

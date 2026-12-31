@@ -12,12 +12,12 @@
 2. **新規カスタムエンチャントの拡充 (全38種)**: 自動精錬、精神感応、経験値ブースト、暗視、水面歩行、魂の誓約、グラップラー、反射、軽量盾、飛行、体力増強、鉱脈採掘、オーバーロード、アクロバットなどを追加。
 3. **エンチャント抽出システム (Extractor)**: 装備からエンチャントを剥がして本に還元。
 4. **GUIエンチャントカタログ**: ゲーム内で全エンチャントの説明やデモ本の取得ができる直感的なUI。
-5. **最新 1.21+ / 26.1+ データパック自動出力と即時有効化**: `pack_format: 101` (`[101, 1]`) 対応。Paper の `DatapackManager` を活用した初回自動有効化およびホットリロード機構を搭載。
+5. **最新 1.21+ / 26.1〜26.4 データパック自動出力と即時有効化**: `min_format: [101, 0]` 〜 `max_format: [129, 0]` 対応。Paper の `DatapackRegistrar` を活用した初回自動有効化機構を搭載。
 6. **多層面判定による採掘範囲 (Wide Mining)**: 破壊面（上面・下面・東西面・南北面）をミリ秒単位で正確に識別し、自然な3x3採掘を実現。
 7. **包括的テスト環境**: JUnit 5 によるIDE単体テストと、ゲーム内テスト用コマンド・ファンクションスクリプトの双方を配備。
 
 ### 1.2 技術スタック
-- **プラットフォーム**: Paper / Purpur 26.1.2 (Java 21 / 25)
+- **プラットフォーム**: Paper / Purpur 26.1.2 〜 26.4（26.4.1含む） / Java 25
 - **ビルドツール**: Apache Maven 3.9.9 (`pom.xml` / `mvnw.cmd`)
 - **テストフレームワーク**: JUnit Jupiter 5.10.2
 - **パッケージ**: `net.akabox.enhancedenchantbook`
@@ -174,7 +174,7 @@ sequenceDiagram
 
 ### 5.2 自動エクスポートされるアセット
 `plugins/EnhancedEnchantBook/datapacks/enhanced_enchantments/`（パックID: `EnhancedEnchantBook/enhanced_enchantments`）に以下が自動出力されます：
-- `pack.mcmeta`: `pack_format: 101` (`min_format: [101, 0]`, `max_format: [107, 1]`)
+- `pack.mcmeta`: `pack_format: 101` (`min_format: [101, 0]`, `max_format: [129, 0]` — MC 26.1.2 / 26.2 / 26.3 / 26.4・26.4.1 互換)
 - `data/enhancedenchantbook/enchantment/*.json`: 全38種類のカスタムエンチャント定義
 - `data/minecraft/tags/enchantment/in_enchanting_table.json`: エンチャント台出現タグ
 - `data/minecraft/tags/enchantment/on_traded_equipment.json`: 村人取引タグ
@@ -196,7 +196,7 @@ IDE環境およびCI/CDでの高速・安定したテスト実行を保証する
   - `ItemApplicabilityTest` / `EnchantListFormatTest` / `EnchantExtractorTest`: アイテム適合性、`/eeb list`・`/eeb admin enchant` 競合チェック、エンチャント抽出ロジックの検証。
   - `DatapackIntegrityTest` / `DatapackDiscoveryTest`: `pack.mcmeta`、全38種JSON定義、`exclusive_set`、および `test_all.mcfunction` の生成・整合性検証。
   - `WideMiningFaceTest` / `RomanNumeralsTest`: 採掘面判定、3x3ブロック座標生成、ローマ数字変換ロジックの検証。
-- **実行コマンド**（全267テスト PASS / JARパッケージ生成）:
+- **実行コマンド**（全テスト PASS / JARパッケージ生成）:
   ```powershell
   .\mvnw.cmd clean package
   ```

@@ -2,7 +2,7 @@
 
 テスト環境または GitHub Actions 上で Paper / Purpur の自動統合テストを実行するためのハーネスとランナーです。
 
-Paper 26.1.2 build 74 / Paper 26.2 build 133 / Purpur 26.1.2 build 2592 / Purpur 26.2 build 2633 を固定して検証します。`servers.json` の公式配布チェックサムを照合します。
+Paper 26.1.2 build 74 / Paper 26.2 build 133 / Paper 26.3 build 278 / Paper 26.4.1 build 94 / Purpur 26.1.2 build 2592 / Purpur 26.2 build 2633 / Purpur 26.3 build 2662 / Purpur 26.4.1 build 2670 を固定して検証します。`servers.json` の公式配布チェックサムを照合します。
 
 Java **JDK 25**、Maven、Python 3.12以降を用意してください。
 
